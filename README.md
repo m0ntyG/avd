@@ -2,6 +2,9 @@
 
 Statischer Web-Rechner für das deutsche Altersvorsorgedepot (AVD) ab Beitragsjahr 2027. Für Ehepaar (Zusammenveranlagung) mit zwei getrennten Depots (A/B) und Kindern schlägt er automatisch das beste Modell und die beste Verteilung vor (höchstes Netto-Endvermögen im Budget).
 
+**Online (GitHub Pages):** https://m0ntyg.github.io/avd/  
+**Repo:** https://github.com/m0ntyG/avd
+
 ## Start
 
 Kein Build, keine Abhängigkeiten:
