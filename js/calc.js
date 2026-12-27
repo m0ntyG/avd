@@ -670,7 +670,7 @@
     var Darr = [], Zarr = [];
     var zulagenTotal = 0, grundTotal = 0, kinderTotal = 0, bonusTotal = 0;
     var grundTotalA = 0, grundTotalB = 0, kinderTotalA = 0, kinderTotalB = 0, bonusTotalA = 0, bonusTotalB = 0;
-    var totalOwn = 0;
+    var totalOwn = 0, totalOwnA = 0, totalOwnB = 0;
     var firstYear = null;
 
     for (var t = 0; t < T; t++) {
@@ -696,6 +696,8 @@
       Darr[t] = D_t; Zarr[t] = zul.zTotal;
 
       totalOwn += cA_t + cB_t;
+      totalOwnA += cA_t;
+      totalOwnB += cB_t;
       zulagenTotal += zul.zTotal;
       grundTotal += zul.gA + zul.gB; kinderTotal += zul.kA + zul.kB; bonusTotal += zul.bonusA + zul.bonusB;
       grundTotalA += zul.gA; grundTotalB += zul.gB;
@@ -768,6 +770,11 @@
     var endCapitalNoCostsB = contractB ? capBNoC : 0;
     var endCapital = endCapitalA + endCapitalB;
     var endCapitalNoCostsTrack = endCapitalNoCostsA + endCapitalNoCostsB;
+    // Erwarteter Gewinn bis Rentenbeginn = Endkapital nach Kosten − eigene Beiträge − Zulagen/Bonus
+    var subsidiesTotal = zulagenTotal + bonusTotal;
+    var investmentGain = endCapital - totalOwn - subsidiesTotal;
+    var investmentGainA = endCapitalA - totalOwnA - (grundTotalA + kinderTotalA + bonusTotalA);
+    var investmentGainB = endCapitalB - totalOwnB - (grundTotalB + kinderTotalB + bonusTotalB);
 
     // Auszahlphase je Vertrag (Brutto-Ströme; Steuern später auf Haushaltsebene)
     function runPayoutContract(person, startCapital, nPers, retAge, span, balArr, grossArr, feesArr) {
@@ -951,11 +958,16 @@
       grundTotal: grundTotal,
       kinderTotal: kinderTotal,
       bonusTotal: bonusTotal,
-      subsidiesTotal: zulagenTotal + bonusTotal,
+      subsidiesTotal: subsidiesTotal,
       grundTotalA: grundTotalA, grundTotalB: grundTotalB,
       kinderTotalA: kinderTotalA, kinderTotalB: kinderTotalB,
       bonusTotalA: bonusTotalA, bonusTotalB: bonusTotalB,
       totalOwnContributions: totalOwn,
+      totalOwnContributionsA: totalOwnA,
+      totalOwnContributionsB: totalOwnB,
+      investmentGain: investmentGain,
+      investmentGainA: investmentGainA,
+      investmentGainB: investmentGainB,
       taxBenefitTotal: totalRefund,
       refundEstTotal: totalRefundEst,
       endCapitalA: endCapitalA,

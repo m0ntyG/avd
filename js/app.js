@@ -5,7 +5,7 @@
 
   var data = window.AVDData;
   var calc = window.AVDCalc;
-  var STORAGE_KEY = 'avd-rechner-state-v3';
+  var STORAGE_KEY = 'avd-rechner-state-v4';
   var TABLE_LIMIT = 100;
 
   var BROKER_SHORT = {
@@ -519,6 +519,9 @@
       '<div class="depot-prod-grid">' + depotProductBlock('A', roleA) + depotProductBlock('B', roleB) + '</div>' +
       '<div class="rec-facts">' +
       '<span><strong>Netto-Endvermögen (AVD):</strong> ' + fmtEur(r.netWealth) + '</span>' +
+      '<span><strong>Eingezahlt:</strong> ' + fmtEur(r.totalOwnContributions) + '</span>' +
+      '<span><strong>Erwarteter Gewinn (' + fmtPct(state.returnRate) + ' p.a.):</strong> ' + fmtEur(r.investmentGain) + '</span>' +
+      '<span><strong>Zulagen gesamt:</strong> ' + fmtEur(r.subsidiesTotal) + '</span>' +
       '<span><strong>Startkapital gesamt:</strong> ' + fmtEur(r.endCapital) + '</span>' +
       '<span><strong>Zulagen 1. Jahr:</strong> ' + fmtEur(fy.zulagen) + (fy.bonus > 0 ? ' + ' + fmtEur(fy.bonus) + ' Bonus' : '') + '</span>' +
       '</div>';
@@ -541,6 +544,14 @@
         'Real (Kaufkraft nach ' + r.years + ' J.): ' + fmtEur(r.realNetWealth),
         'Auszahlungen netto ' + fmtEur(r.payoutNet) + ' + Restkapital netto ' + fmtEur(r.terminalNet) + ' + Steuererstattungstopf ' + fmtEur(r.refundPotAfterTax)
       ], 'kpi-primary'),
+      kpiCard('Eingezahlt gesamt', fmtEur(r.totalOwnContributions), [
+        'A: ' + fmtEur(r.totalOwnContributionsA) + ', B: ' + fmtEur(r.totalOwnContributionsB),
+        'Eigene Beiträge über die Ansparphase'
+      ]),
+      kpiCard('Erwarteter Gewinn', fmtEur(r.investmentGain), [
+        'Renditeannahme ' + fmtPct(state.returnRate) + ' p.a., netto nach Kosten',
+        'Endkapital ' + fmtEur(r.endCapital) + ' − Eingezahlt ' + fmtEur(r.totalOwnContributions) + ' − Zulagen ' + fmtEur(r.subsidiesTotal)
+      ]),
       kpiCard('Zulagen gesamt', fmtEur(r.subsidiesTotal), [
         'Grund ' + fmtEur(r.grundTotal) + ', Kinder ' + fmtEur(r.kinderTotal) + ', Bonus ' + fmtEur(r.bonusTotal),
         '1. Jahr: ' + fmtEur(r.firstYear.zulagen) + ' Zulagen' + (r.firstYear.bonus > 0 ? ' + ' + fmtEur(r.firstYear.bonus) + ' Bonus' : '')
@@ -644,6 +655,8 @@
         '<td class="num" title="' + esc(kidsTitle) + '">' + assigned.A + ' / ' + assigned.B + '</td>' +
         '<td>' + esc(brokerShort(v.broker)) + (state.useEtf210 ? ' (ETF210)' : '') + '</td>' +
         '<td class="num" title="1. Jahr: ' + esc(fmtEur(r.firstYear.zulagen)) + ' Zulagen' + (r.firstYear.bonus > 0 ? ' + ' + esc(fmtEur(r.firstYear.bonus)) + ' Bonus' : '') + '">' + fmtEur(r.subsidiesTotal) + '</td>' +
+        '<td class="num">' + fmtEur(r.totalOwnContributions) + '</td>' +
+        '<td class="num" title="Endkapital − Eingezahlt − Zulagen (' + esc(fmtPct(state.returnRate)) + ' p.a.)">' + fmtEur(r.investmentGain) + '</td>' +
         '<td class="num" title="Steuererstattung gesamt inkl. Soli/KiSt">' + fmtEur(r.taxBenefitTotal) + '</td>' +
         '<td class="num">' + fmtEur(r.endCapital) + '</td>' +
         '<td class="num">' + fmtEur(r.endCapitalA) + '</td>' +
@@ -659,7 +672,7 @@
     $('compareWrap').innerHTML = '<table class="data-table compare-table">' +
       '<thead><tr>' +
       '<th class="num">Rang</th><th>Konstellation</th><th class="num">Beiträge A / B (€/Jahr)</th><th class="num">Kinder A / B</th>' +
-      '<th>Broker</th><th class="num">Zulagen</th><th class="num">Steuer</th><th class="num">Startkapital</th>' +
+      '<th>Broker</th><th class="num">Zulagen</th><th class="num">Eingezahlt</th><th class="num">Gewinn</th><th class="num">Steuer</th><th class="num">Startkapital</th>' +
       '<th class="num">Depotwert A</th><th class="num">Depotwert B</th>' +
       '<th class="num">Total Cost</th><th class="num">Netto-Endvermögen</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' + footer;
@@ -748,6 +761,8 @@
       ['Vertrag A', esc(depotDetail(roleA, roleA === 'none' ? 0 : fy.cA))],
       ['Vertrag B', esc(depotDetail(roleB, roleB === 'none' ? 0 : fy.cB))],
       ['Beiträge A / B (1. Jahr)', fmtEurFlex(fy.cA) + ' / ' + fmtEurFlex(fy.cB) + ' (gesamt ' + fmtEurFlex(r.totalOwnContributions) + ')'],
+      ['Eingezahlt gesamt (A / B)', fmtEur(r.totalOwnContributionsA) + ' / ' + fmtEur(r.totalOwnContributionsB) + ' (gesamt ' + fmtEur(r.totalOwnContributions) + ')'],
+      ['Erwarteter Gewinn (A / B)', fmtEur(r.investmentGainA) + ' / ' + fmtEur(r.investmentGainB) + ' (gesamt ' + fmtEur(r.investmentGain) + '; Renditeannahme ' + fmtPct(state.returnRate) + ' p.a., netto nach Kosten)'],
       ['Zulagen 1. Jahr (Grund / Kinder / gesamt)', fmtEur(fy.grund, 2) + ' / ' + fmtEur(fy.kinder, 2) + ' / ' + fmtEur(fy.zulagen, 2)],
       ['Zulagen 1. Jahr je Vertrag (A Grund/Kinder, B Grund/Kinder)', 'A ' + fmtEur(fy.grundA, 2) + ' / ' + fmtEur(fy.kinderA, 2) + '; B ' + fmtEur(fy.grundB, 2) + ' / ' + fmtEur(fy.kinderB, 2)],
       ['Berufseinsteigerbonus (A / B)', fmtEur(fy.bonusA, 2) + ' / ' + fmtEur(fy.bonusB, 2) + (fy.bonus > 0 ? ' (einmalig)' : '')],

@@ -417,6 +417,7 @@ test('normalizeState: neue Defaults inkl. Hausfrau, Kinderliste, kein Steuerklas
   assert.equal(d.cB, 120);
   assert.equal(d.constellation, 'A_direct_B_indirect');
   assert.equal(d.useEtf210, false);
+  assert.equal(d.returnRate, 5);
   assert.equal('etfName' in d, false);
   assert.equal(d.children.length, 2);
   assert.deepEqual(d.children[0], { birthDate: '2020-06-15', status: 'standard', assign: 'A' });
@@ -643,6 +644,13 @@ test('Simulation Hausfrau-Default: zwei Depots, Zulagen 1315/Jahr, Kinder altern
   assert.equal(r.subsidiesTotal, r.zulagenTotal + r.bonusTotal);
   // Eigene Beiträge: 32 * (1800 + 120)
   approx(r.totalOwnContributions, 32 * 1920, 1e-6);
+  approx(r.totalOwnContributionsA, 32 * 1800, 1e-6);
+  approx(r.totalOwnContributionsB, 32 * 120, 1e-6);
+  approx(r.totalOwnContributions, r.totalOwnContributionsA + r.totalOwnContributionsB, 1e-6);
+  // Ausgewiesener erwarteter Gewinn = Endkapital 5 % p.a. − Eingezahlt − Zulagen
+  approx(r.investmentGain, r.endCapital - r.totalOwnContributions - r.subsidiesTotal, 1e-6);
+  approx(r.investmentGain, r.investmentGainA + r.investmentGainB, 1e-6);
+  assert.ok(r.investmentGain > 0);
   // Beide Depots getrennt: A > B, Summe = endCapital
   assert.ok(r.endCapitalA > r.endCapitalB);
   assert.ok(r.endCapitalB > 0);
@@ -851,10 +859,10 @@ test('Berufseinsteigerbonus in der Simulation nur im 1. Jahr, nicht in Günstige
   assert.equal(rMix.firstYear.bonusA, 200);
   assert.equal(rMix.firstYear.bonusB, 0);
   assert.equal(rMix.bonusTotal, 200);
-  // Jahr 1: 3600*1.06 + 1080 + 400; Jahr 2 ohne Bonus
-  approx(r24.snapshots[1].capital, 3600 * 1.06 + 1080 + 400, 1e-6);
-  approx(r24.snapshots[2].capital, (r24.snapshots[1].capital + 3600) * 1.06 + 1080, 1e-6);
-  approx(r35.snapshots[1].capital, 3600 * 1.06 + 1080, 1e-6);
+  // Jahr 1: 3600*1.05 + 1080 + 400; Jahr 2 ohne Bonus (Standardrendite 5 %)
+  approx(r24.snapshots[1].capital, 3600 * 1.05 + 1080 + 400, 1e-6);
+  approx(r24.snapshots[2].capital, (r24.snapshots[1].capital + 3600) * 1.05 + 1080, 1e-6);
+  approx(r35.snapshots[1].capital, 3600 * 1.05 + 1080, 1e-6);
   // Bonus nicht in Z* der Günstigerprüfung
   assert.equal(r24.firstYear.tax.Z, 1080);
 });
@@ -1443,4 +1451,7 @@ test('Index.html: vereinfachte Oberfläche ohne Preset-/Manuell-Bedienung, mit K
   assert.ok(html.includes('Kostenaufschlüsselung'));
   assert.ok(!html.includes('id="children"'), 'altes Kinderzahl-Input entfernt');
   assert.ok(!html.includes('id="age"'), 'altes Einzelalter entfernt');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.ok(app.includes('Eingezahlt gesamt') && app.includes('Erwarteter Gewinn') && app.includes('Zulagen gesamt'));
+  assert.ok(app.includes('Eingezahlt:') && app.includes('Erwarteter Gewinn ('));
 });

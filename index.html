@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Altersvorsorgedepot-Rechner – bestes Modell automatisch</title>
   <meta name="description" content="Statischer Rechner für das Altersvorsorgedepot (AVD) ab 2027: schlägt automatisch das beste Modell und die beste Verteilung vor (zwei Depots, Zulagen, Steuern, Kinder, Broker, ETF210).">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -115,7 +115,7 @@
               <input id="dynamic" type="number" min="0" max="20" step="0.5" inputmode="decimal">
             </div>
             <div class="field">
-              <label for="returnRate">Rendite (% p.a.)</label>
+              <label for="returnRate">Rendite (% p.a., Standard 5 %)</label>
               <input id="returnRate" type="number" min="-5" max="25" step="0.5" inputmode="text">
             </div>
           </div>
@@ -230,6 +230,7 @@
             <li><strong>Auszahlphase:</strong> Auszahlungsplan bis Alter 85 je Vertrag (jährliche Auszahlung bei Nettorendite, jährlich neu berechnet), optional 30 % Einmalentnahme zu Beginn je Vertrag (im ersten Auszahljahr besteuert). Leibrente vereinfacht: fester Prozentsatz des jeweiligen Startkapitals bis Annahmealter (je Person) bzw. Kapitalverbrauch; Restkapital am Ende zählt als Terminalvermögen und wird nachgelagert besteuert (einmalige Besteuerung im Jahr nach Ende des Auszahlzeitraums). Überlappen Auszahlungen mit Arbeitsjahren des anderen Ehegatten, wird die Haushaltsbasis entsprechend gemischt.</li>
             <li><strong>Kosten:</strong> Depot-/Verwaltungsgebühr und regulärer Produkt-TER (befristete Erstattungsaktionen der Anbieter werden bewusst nicht angesetzt) auf das jeweilige Vertragsvermögen, Orderkosten als Festbetrag je Jahr und aktivem Vertrag; Anspar- und Auszahlphase sowie je Vertrag getrennt ausgewiesen. Total Cost, Kostenquote (auf Eigenbeiträge) und Kostenwirkung (Endkapital/Netto-Endvermögen ohne Kosten minus mit Kosten).</li>
             <li><strong>Netto-Endvermögen (nur AVD):</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen nach Steuern + Steuererstattungstopf nach Steuern; Realwert diskontiert über max. Ansparjahre mit der Inflation. ETF-Vermögen außerhalb des AVD wird nicht berechnet.</li>
+            <li><strong>Eingezahlt / Erwarteter Gewinn / Zulage:</strong> Eingezahlt = Summe der eigenen AVD-Beiträge über die Ansparphase; Zulagen = Grund- und Kinderzulagen plus Berufseinsteigerbonus; Erwarteter Gewinn = Startkapital (Endkapital nach Kosten) − Eingezahlt − Zulagen. Standard-Renditeannahme 5 % p.a.</li>
             <li><strong>ETF210 im AVD:</strong> Amundi Prime Global UCITS ETF Acc, ISIN IE0009DRDY20, TER 0,05 %, SRI 4, AVD-fähig – bestehende Anteile können aber nicht ins AVD übertragen werden. Im AVD nur Trade Republic/Scalable-Selbstentscheider (0,05 % TER, nicht TER-befreit), Finanzen invest nicht zum Start. Im ETF210-Modus werden Broker-TER ignoriert und Finanzen invest ausgeschlossen.</li>
             <li>Steuern, Inflation und Renditen sind Modellgrößen; die tatsächliche Entwicklung, Steuerlast und Anbieterkonditionen können abweichen.</li>
           </ul>
@@ -258,8 +259,8 @@
     </div>
   </footer>
 
-  <script src="js/data.js?v=7"></script>
-  <script src="js/calc.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/data.js?v=8"></script>
+  <script src="js/calc.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

@@ -152,7 +152,7 @@
       savingsRate: 2500, // AVD-Sparrate €/Monat: Budget für AVD-Beiträge (×12); ETF außerhalb wird nicht modelliert
       useEtf210: false,
       dynamic: 0,
-      returnRate: 6,
+      returnRate: 5,
       inflation: 2,
       retirementOtherFactor: 70,
       lumpSum30: false,
