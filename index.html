@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Altersvorsorgedepot-Rechner – bestes Modell automatisch</title>
   <meta name="description" content="Statischer Rechner für das Altersvorsorgedepot (AVD) ab 2027: schlägt automatisch das beste Modell und die beste Verteilung vor (zwei Depots, Zulagen, Steuern, Kinder, Broker, ETF210).">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -17,7 +17,7 @@
         <span class="pill">Rechtsstand ab Beitragsjahr 2027</span>
         <span class="pill">Steuertarif 2026 (2027 noch nicht beschlossen)</span>
       </p>
-      <p class="lead">Eingeben, was du weißt – der Rechner prüft alle machbaren Konstellationen, Beiträge, Kinderzuordnungen und Broker und schlägt das Modell mit dem höchsten Netto-Endvermögen (AVD + ETF-Rest) vor.</p>
+      <p class="lead">Eingeben, was du weißt – der Rechner prüft alle machbaren Konstellationen, Beiträge, Kinderzuordnungen und Broker und schlägt das Modell mit dem höchsten AVD-Netto-Endvermögen vor.</p>
     </div>
   </header>
 
@@ -65,11 +65,10 @@
         </div>
         <p class="hint">Direkt = eigene Förderberechtigung; mittelbar = Ehegatte eines direkt Berechtigten (120 € eigener Beitrag); nicht berechtigt = kein AVD-Vertrag.</p>
         <div class="field">
-          <label for="savingsRate">Sparrate gesamt (€/Monat)</label>
+          <label for="savingsRate">AVD-Sparrate (€/Monat)</label>
           <input id="savingsRate" type="number" min="0" step="50" inputmode="decimal">
-          <small>Der Rechner nutzt die Sparrate × 12 als Jahresbudget; was nicht ins AVD fließt, bleibt im ETF.</small>
+          <small>Der Rechner nutzt die Sparrate × 12 als Jahresbudget für AVD-Beiträge; Beiträge werden nur bis zur Fördergrenze genutzt.</small>
         </div>
-        <p class="etf-line" id="etfNameHint"></p>
       </section>
 
       <section class="panel">
@@ -149,10 +148,6 @@
             <input id="lumpSum30" type="checkbox">
             <label for="lumpSum30">30 % Einmalentnahme zu Beginn (je Vertrag, Auszahlungsplan)</label>
           </div>
-          <div class="field">
-            <label for="etfName">ETF außerhalb AVD (Name)</label>
-            <input id="etfName" type="text" maxlength="160" autocomplete="off">
-          </div>
           <div class="field checkbox">
             <input id="useEtf210" type="checkbox">
             <label for="useEtf210">ETF210 im AVD nutzen (0,05 % TER, nur Trade Republic/Scalable-Selbstentscheider; Finanzen invest entfällt)</label>
@@ -165,7 +160,7 @@
         <summary>Broker-Konditionen (editierbar)</summary>
         <div class="fold-body">
           <p class="hint" id="brokerModeNote"></p>
-          <p class="hint">Editierbare Annahmen (Ankündigungen vor Marktstart, keine geprüften Effektivkosten). Depotgebühr und TER in % p.a. auf das Depotvermögen, Orderkosten in €/Jahr und Vertrag.</p>
+          <p class="hint">Editierbare Annahmen (Ankündigungen vor Marktstart, keine geprüften Effektivkosten). Depotgebühr und regulärer TER in % p.a. auf das Depotvermögen, Orderkosten in €/Jahr und Vertrag. Befristete 0-%-Aktionen der Anbieter werden bewusst nicht angesetzt.</p>
           <div id="brokerTable" class="broker-table-wrap"></div>
           <button type="button" id="resetBrokers" class="btn-secondary">Standardwerte wiederherstellen</button>
         </div>
@@ -221,7 +216,7 @@
         <div class="fold-body">
           <h2>Annahmen &amp; Vereinfachungen</h2>
           <ul>
-            <li><strong>Bestes Modell automatisch:</strong> Der Rechner prüft alle zu den Statusangaben passenden Konstellationen, Beitragskombinationen (Breakpoints + Budget-Komplemente), Kinderzuordnungen und verfügbaren Broker und wählt das höchste Netto-Endvermögen im Budget (Sparrate × 12, inklusive ETF-Rest außerhalb des AVD).</li>
+            <li><strong>Bestes Modell automatisch:</strong> Der Rechner prüft alle zu den Statusangaben passenden Konstellationen, Beitragskombinationen (Breakpoints + Budget-Komplemente), Kinderzuordnungen und verfügbaren Broker und wählt das höchste AVD-Netto-Endvermögen im Budget (AVD-Sparrate × 12). ETF-Anlagen außerhalb des AVD werden nicht modelliert.</li>
             <li><strong>Getrennte Depots A/B:</strong> Jede förderberechtigte Person hat ein eigenes Konto mit eigenem Ansparhorizont (Alter bis Renteneintritt) und eigener Auszahlphase ab ihrem Renteneintrittsalter; Beiträge, Zulagen, Kosten und Kapital werden je Vertrag geführt (Broker-Konditionen für beide gleich).</li>
             <li><strong>Hausfrau/Hausmann (mittelbar berechtigt):</strong> eigener Eigenbeitrag 120 €/Jahr (modelliert 0 oder 120 €), eigene Grundzulage min(175 €; Grundzulage des direkt Berechtigten), Kinderzulage 100 % des maßgeblichen Beitrags des direkt Berechtigten (max. 300 €/Kind); setzt direkte Berechtigung und eigenen Beitrag ≥ 120 € voraus. Bruttoeinkommen 0 € → 0 € zvE und 0 € Ruhestands-Einkommen.</li>
             <li><strong>Status &amp; Konstellationen:</strong> mindestens ein Ehegatte muss direkt förderberechtigt sein. Es werden nur zu den Statusangaben passende Konstellationen bewertet (beide direkt: beide direkt / nur A / nur B; A direkt &amp; B mittelbar: A direkt/B mittelbar oder nur A; usw.). „Nur A“/„Nur B“ bedeutet ein einziger Direktvertrag ohne Vertrag der anderen Person.</li>
@@ -233,9 +228,9 @@
             <li><strong>Jahressteuer &amp; Günstigerprüfung:</strong> Haushaltsbasis = Arbeits-/Ruhestands-zvE beider Personen + AVD-Auszahlungen (abzüglich 102 € Werbungskostenpauschbetrag einmal je Jahr, wenn Auszahlungen anfallen). E0 = Tarif auf Basis inkl. Auszahlungen, E1 = Tarif auf max(0, Basis − D); Z* = Grund- und Kinderzulagen (ohne Bonus). Ist E0 − E1 &gt; Z*, wird die Einkommensteuer E1 + Z* festgesetzt, sonst E0. Die Gutschrift für den Steuererstattungstopf ist die Differenz der Gesamtsteuer (ESt + Soli + KiSt) ohne/mit AVD; die Auszahlungssteuer ist die Differenz der Gesamtsteuer auf Basis inkl./exkl. Auszahlungen (ohne D).</li>
             <li><strong>Steuererstattungstopf:</strong> jährliche Gutschriften wachsen bis zum Zeitpunkt, an dem beide rentenberechtigt sind (t = max. Ansparjahre A/B), mit derselben Nettorendite des Brokers und werden dann mit 18,4625 % auf Gewinne besteuert (Abgeltungsteuer 26,375 % × 70 % Teilfreistellung). Danach konstant.</li>
             <li><strong>Auszahlphase:</strong> Auszahlungsplan bis Alter 85 je Vertrag (jährliche Auszahlung bei Nettorendite, jährlich neu berechnet), optional 30 % Einmalentnahme zu Beginn je Vertrag (im ersten Auszahljahr besteuert). Leibrente vereinfacht: fester Prozentsatz des jeweiligen Startkapitals bis Annahmealter (je Person) bzw. Kapitalverbrauch; Restkapital am Ende zählt als Terminalvermögen und wird nachgelagert besteuert (einmalige Besteuerung im Jahr nach Ende des Auszahlzeitraums). Überlappen Auszahlungen mit Arbeitsjahren des anderen Ehegatten, wird die Haushaltsbasis entsprechend gemischt.</li>
-            <li><strong>Kosten:</strong> Depot-/Verwaltungsgebühr und effektive Produktkosten (TER nach befristeter Erstattung) auf das jeweilige Vertragsvermögen, Orderkosten als Festbetrag je Jahr und aktivem Vertrag; Anspar- und Auszahlphase sowie je Vertrag getrennt ausgewiesen. Total Cost, Kostenquote (auf Eigenbeiträge) und Kostenwirkung (Endkapital/Netto-Endvermögen ohne Kosten minus mit Kosten).</li>
-            <li><strong>Netto-Endvermögen:</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen nach Steuern + Steuererstattungstopf nach Steuern + ETF-Rest (nicht ins AVD fließende Sparrate, investiert bis zum Rentenbeginn, Gewinne nach Abgeltungsteuer inkl. 30 % Teilfreistellung); Realwert diskontiert über max. Ansparjahre mit der Inflation.</li>
-            <li><strong>ETF210:</strong> Amundi Prime Global UCITS ETF Acc, ISIN IE0009DRDY20, TER 0,05 %, SRI 4, AVD-fähig – bestehende Anteile können aber nicht ins AVD übertragen werden. Normales Depot bei allen drei Brokern mit 0-€-Sparplan möglich; im AVD nur Trade Republic/Scalable-Selbstentscheider (0,05 % TER, nicht TER-befreit), Finanzen invest nicht zum Start. Im ETF210-Modus werden Broker-TER/Erstattung ignoriert und Finanzen invest ausgeschlossen.</li>
+            <li><strong>Kosten:</strong> Depot-/Verwaltungsgebühr und regulärer Produkt-TER (befristete Erstattungsaktionen der Anbieter werden bewusst nicht angesetzt) auf das jeweilige Vertragsvermögen, Orderkosten als Festbetrag je Jahr und aktivem Vertrag; Anspar- und Auszahlphase sowie je Vertrag getrennt ausgewiesen. Total Cost, Kostenquote (auf Eigenbeiträge) und Kostenwirkung (Endkapital/Netto-Endvermögen ohne Kosten minus mit Kosten).</li>
+            <li><strong>Netto-Endvermögen (nur AVD):</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen nach Steuern + Steuererstattungstopf nach Steuern; Realwert diskontiert über max. Ansparjahre mit der Inflation. ETF-Vermögen außerhalb des AVD wird nicht berechnet.</li>
+            <li><strong>ETF210 im AVD:</strong> Amundi Prime Global UCITS ETF Acc, ISIN IE0009DRDY20, TER 0,05 %, SRI 4, AVD-fähig – bestehende Anteile können aber nicht ins AVD übertragen werden. Im AVD nur Trade Republic/Scalable-Selbstentscheider (0,05 % TER, nicht TER-befreit), Finanzen invest nicht zum Start. Im ETF210-Modus werden Broker-TER ignoriert und Finanzen invest ausgeschlossen.</li>
             <li>Steuern, Inflation und Renditen sind Modellgrößen; die tatsächliche Entwicklung, Steuerlast und Anbieterkonditionen können abweichen.</li>
           </ul>
           <h2>Quellen (abgerufen 27.12.2026)</h2>
@@ -263,8 +258,8 @@
     </div>
   </footer>
 
-  <script src="js/data.js?v=6"></script>
-  <script src="js/calc.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/data.js?v=7"></script>
+  <script src="js/calc.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>

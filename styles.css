@@ -325,8 +325,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .depot-table thead th { white-space: normal; vertical-align: bottom; }
 .compare-table { font-size: 0.78rem; }
 .compare-table th, .compare-table td { padding: 0.36rem 0.45rem; }
-.etf-line { margin: 0.45rem 0 0; font-size: 0.8rem; color: var(--muted); }
-.etf-line:empty { display: none; }
 .child-assign { margin: 0 0 0.55rem; font-size: 0.88rem; }
 
 /* Aufklappbare Bereiche */

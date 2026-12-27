@@ -75,13 +75,17 @@ Summe aller Kosten des **Altersvorsorgedepots** in Euro über Anspar- und Auszah
 _Avoid_: Gebühr, Effektivkosten (nur Teilmenge)
 
 **Broker-Konditionen**:
-Datiertes, editierbares Annahmenpaket je Anbieter (Trade Republic, Scalable, Finanzen invest) mit Depotgebühr, Produktkosten, Befristungen und Status; Ankündigungen vor Marktstart 01.01.2027, keine geprüften Effektivkosten.
+Datiertes, editierbares Annahmenpaket je Anbieter (Trade Republic, Scalable, Finanzen invest) mit Depotgebühr, regulärem Produkt-TER, Orderkosten und Status; befristete 0-%-Aktionen werden bewusst nicht angesetzt. Ankündigungen vor Marktstart 01.01.2027, keine geprüften Effektivkosten.
 _Avoid_: Tarif, Gebührenmodell
+
+**AVD-Netto-Endvermögen**:
+Summe der Netto-Auszahlungen aller Jahre, des Terminalvermögens nach Steuern und des Steuererstattungstopfs nach Steuern; ETF-Anlagen außerhalb des **Altersvorsorgedepots** bleiben außen vor.
+_Avoid_: Gesamtvermögen, ETF-Rest
 
 ## Rechner-Modi
 
 **Empfehlung**:
-Vorbelegter Modus mit maximal geförderten **Eigenbeiträgen** beider Berechtigter, optimaler **Kinderzuordnung** und günstigstem Broker; Rest des Budgets bleibt außerhalb des **Altersvorsorgedepots**.
+Vorbelegter Modus mit maximal geförderten **Eigenbeiträgen** beider Berechtigter, optimaler **Kinderzuordnung** und günstigstem Broker; ETF-Anlagen außerhalb des **Altersvorsorgedepots** werden nicht berechnet.
 _Avoid_: Standardmodus, beste Option
 
 **Optimale Zulage**:
@@ -93,5 +97,5 @@ Modus mit dem geringsten **Eigenbeitrag**, der die volle **Kinderzulage** sicher
 _Avoid_: Minimaleinzahlung
 
 **Beste Verteilung**:
-Optimierung über Berechtigungskonstellation, **Eigenbeiträge** beider Partner, **Kinderzuordnung** und Broker bei festem Haushaltsbudget; Zielgröße ist das höchste Netto-Endvermögen nach Steuern.
+Optimierung über Berechtigungskonstellation, **Eigenbeiträge** beider Partner, **Kinderzuordnung** und Broker bei festem **AVD**-Budget; Zielgröße ist das höchste **AVD-Netto-Endvermögen** nach Steuern. ETF-Anlagen außerhalb des **Altersvorsorgedepots** werden nicht berechnet.
 _Avoid_: Optimierer, Aufteilung

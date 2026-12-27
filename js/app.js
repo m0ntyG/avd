@@ -131,15 +131,12 @@
     { id: 'leibrenteRate', key: 'leibrenteRate', kind: 'number' },
     { id: 'leibrenteUntilAge', key: 'leibrenteUntilAge', kind: 'number' },
     { id: 'lumpSum30', key: 'lumpSum30', kind: 'checkbox' },
-    { id: 'etfName', key: 'etfName', kind: 'text' },
     { id: 'useEtf210', key: 'useEtf210', kind: 'checkbox' }
   ];
 
   var BROKER_FIELDS = [
     { field: 'depotFee', label: 'Depot % p.a.', step: '0.01' },
     { field: 'ter', label: 'TER % p.a.', step: '0.01' },
-    { field: 'refundPct', label: 'TER-Erstattung %', step: '5' },
-    { field: 'refundUntilYear', label: 'Erstattung bis Jahr', step: '1' },
     { field: 'orderFeeYear', label: 'Order €/Jahr/Vertrag', step: '1' }
   ];
 
@@ -256,10 +253,9 @@
     renderChildren(skipActive);
     syncVisibility();
     syncBrokerInputs(skipActive);
-    $('etfNameHint').textContent = 'ETF außerhalb AVD: ' + state.etfName;
     $('brokerModeNote').textContent = state.useEtf210
-      ? 'ETF210-Modus aktiv: Produktkosten 0,05 % TER für Trade Republic/Scalable-Selbstentscheider (Broker-TER und TER-Erstattung werden ignoriert); Finanzen invest nicht verfügbar und aus dem Vergleich ausgeschlossen.'
-      : 'ETF210-Modus aus: Es gelten die editierbaren Broker-Konditionen (TER/Erstattung) unten.';
+      ? 'ETF210-Modus aktiv: Produktkosten 0,05 % TER für Trade Republic/Scalable-Selbstentscheider (Broker-TER wird ignoriert); Finanzen invest nicht verfügbar und aus dem Vergleich ausgeschlossen.'
+      : 'ETF210-Modus aus: Es gelten die editierbaren Broker-Konditionen (regulärer TER, ohne befristete Erstattungsaktionen) unten.';
   }
 
   // ---------- Ereignisse ----------
@@ -335,8 +331,7 @@
       calc.BROKER_KEYS.forEach(function (key) {
         var b = data.brokers[key];
         state.brokers[key] = {
-          depotFee: b.depotFee, ter: b.ter, refundPct: b.refundPct,
-          refundUntilYear: b.refundUntilYear, orderFeeYear: b.orderFeeYear
+          depotFee: b.depotFee, ter: b.ter, orderFeeYear: b.orderFeeYear
         };
       });
       immediateUpdate({ skipActive: false });
@@ -425,21 +420,19 @@
     var r = analysis.active.result;
     var fy = r.firstYear;
     var mA = v.cA / 12, mB = v.cB / 12, mSum = (v.cA + v.cB) / 12;
-    var rest = Math.max(0, state.savingsRate - mSum);
-    var etf = state.etfName;
     var depotSentence;
     if (r.contractA && r.contractB) {
-      depotSentence = '2 Depots: A ' + fmtEurFlex(mA) + '/Monat + B ' + fmtEurFlex(mB) + '/Monat (zusammen ' + fmtEurFlex(mSum) + '/Monat); Rest ' + fmtEurFlex(rest) + '/Monat bleibt im ETF (' + etf + ').';
+      depotSentence = '2 Depots: A ' + fmtEurFlex(mA) + '/Monat + B ' + fmtEurFlex(mB) + '/Monat (zusammen ' + fmtEurFlex(mSum) + '/Monat).';
     } else if (r.contractA) {
-      depotSentence = '1 Depot: A ' + fmtEurFlex(mA) + '/Monat; Rest ' + fmtEurFlex(rest) + '/Monat bleibt im ETF (' + etf + ').';
+      depotSentence = '1 Depot: A ' + fmtEurFlex(mA) + '/Monat.';
     } else {
-      depotSentence = '1 Depot: B ' + fmtEurFlex(mB) + '/Monat; Rest ' + fmtEurFlex(rest) + '/Monat bleibt im ETF (' + etf + ').';
+      depotSentence = '1 Depot: B ' + fmtEurFlex(mB) + '/Monat.';
     }
     var zulText = fmtEur(fy.zulagen) + ' Zulage/Jahr';
     if (fy.bonus > 0) zulText += ' + ' + fmtEur(fy.bonus) + ' Berufseinsteigerbonus (einmalig)';
-    var whySentence = zulText + '; höchstes Netto-Endvermögen (AVD + ETF-Rest) aller geprüften Varianten im Budget (Konstellation, Beiträge, Kinderzuordnung, Broker); Broker: ' +
+    var whySentence = zulText + '; höchstes AVD-Netto-Endvermögen aller geprüften Varianten im Budget (Konstellation, Beiträge, Kinderzuordnung, Broker); Broker: ' +
       brokerName(v.broker) + (state.useEtf210 ? ' mit ETF210 (0,05 % TER)' : '') + ', Total Cost ' + fmtEur(r.totalCost) + '.';
-    return { depot: depotSentence, why: whySentence, rest: rest };
+    return { depot: depotSentence, why: whySentence };
   }
 
   function renderRecommendation(analysis) {
@@ -525,10 +518,9 @@
       '</tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="depot-prod-grid">' + depotProductBlock('A', roleA) + depotProductBlock('B', roleB) + '</div>' +
       '<div class="rec-facts">' +
-      '<span><strong>Netto-Endvermögen:</strong> ' + fmtEur(r.netWealth) + '</span>' +
+      '<span><strong>Netto-Endvermögen (AVD):</strong> ' + fmtEur(r.netWealth) + '</span>' +
       '<span><strong>Startkapital gesamt:</strong> ' + fmtEur(r.endCapital) + '</span>' +
       '<span><strong>Zulagen 1. Jahr:</strong> ' + fmtEur(fy.zulagen) + (fy.bonus > 0 ? ' + ' + fmtEur(fy.bonus) + ' Bonus' : '') + '</span>' +
-      '<span><strong>Rest ETF/Monat:</strong> ' + fmtEurFlex(sentences.rest) + ' (Endwert ' + fmtEur(r.etfRestNet) + ')</span>' +
       '</div>';
     $('recommendation').innerHTML = html;
   }
@@ -544,11 +536,10 @@
   function renderKpis(analysis) {
     var v = analysis.active.variant;
     var r = analysis.active.result;
-    var restEtf = Math.max(0, state.savingsRate - (v.cA + v.cB) / 12);
     var html = [
-      kpiCard('Netto-Endvermögen', fmtEur(r.netWealth), [
+      kpiCard('AVD-Netto-Endvermögen', fmtEur(r.netWealth), [
         'Real (Kaufkraft nach ' + r.years + ' J.): ' + fmtEur(r.realNetWealth),
-        'AVD netto ' + fmtEur(r.payoutNet + r.terminalNet + r.refundPotAfterTax) + ' + ETF-Rest netto ' + fmtEur(r.etfRestNet)
+        'Auszahlungen netto ' + fmtEur(r.payoutNet) + ' + Restkapital netto ' + fmtEur(r.terminalNet) + ' + Steuererstattungstopf ' + fmtEur(r.refundPotAfterTax)
       ], 'kpi-primary'),
       kpiCard('Zulagen gesamt', fmtEur(r.subsidiesTotal), [
         'Grund ' + fmtEur(r.grundTotal) + ', Kinder ' + fmtEur(r.kinderTotal) + ', Bonus ' + fmtEur(r.bonusTotal),
@@ -566,9 +557,9 @@
         'Kostenquote ' + fmtPct(r.costQuote) + ' der Eigenbeiträge; Ansparphase ' + fmtEur(r.costs.accumulation) + ', Auszahlphase ' + fmtEur(r.costs.payoutTotal),
         'Kostenwirkung Netto-Endvermögen −' + fmtEur(r.netWealthCostEffect)
       ]),
-      kpiCard('Rest ETF/Monat', fmtEurFlex(restEtf), [
-        'Von ' + fmtEur(state.savingsRate) + ' Sparrate gesamt',
-        'AVD nutzt ' + fmtEurFlex((v.cA + v.cB) / 12) + '/Monat (1. Jahr) · ' + esc(state.etfName)
+      kpiCard('AVD-Beitrag', fmtEurFlex((v.cA + v.cB) / 12) + '/Monat', [
+        '1. Jahr: ' + fmtEur(v.cA + v.cB) + ' €/Jahr',
+        'Budget: ' + fmtEur(state.savingsRate) + '/Monat (× 12 = ' + fmtEur(state.savingsRate * 12) + ')'
       ])
     ].join('');
     $('kpis').innerHTML = html;
@@ -771,7 +762,6 @@
       ['Steuererstattungstopf bis beidseitigem Rentenbeginn (' + r.years + ' J.)', fmtEur(r.refundPotAtRetirement) + ' (Gewinnsteuer ' + fmtEur(r.refundGainsTax) + ', netto ' + fmtEur(r.refundPotAfterTax) + ')'],
       ['Auszahlungen brutto / Steuern / netto', fmtEur(r.payoutGross) + ' / ' + fmtEur(r.payoutTax) + ' / ' + fmtEur(r.payoutNet)],
       ['Restkapital am Ende (A / B)', fmtEur(r.terminalCapitalA) + ' / ' + fmtEur(r.terminalCapitalB) + ' (gesamt ' + fmtEur(r.terminalCapital) + ', Steuer ' + fmtEur(r.terminalTax) + ', netto ' + fmtEur(r.terminalNet) + ')'],
-      ['ETF-Rest außerhalb AVD (Beiträge / Wert / Steuern / netto)', fmtEur(r.etfRestContributions) + ' / ' + fmtEur(r.etfRestValue) + ' / ' + fmtEur(r.etfRestTax) + ' / ' + fmtEur(r.etfRestNet)],
       ['AVD-Startkapital (A / B)', fmtEur(r.endCapitalA) + ' / ' + fmtEur(r.endCapitalB) + ' (gesamt ' + fmtEur(r.endCapital) + ')'],
       ['AVD-Startkapital ohne Kosten', fmtEur(r.endCapitalNoCosts) + ' (Kostenwirkung ' + fmtEur(r.costEffect) + ')'],
       ['Kosten Ansparphase (Depot / Produkt / Order)', fmtEur(r.costs.accum.depot) + ' / ' + fmtEur(r.costs.accum.product) + ' / ' + fmtEur(r.costs.accum.order) + ' = ' + fmtEur(r.costs.accumulation)],

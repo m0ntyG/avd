@@ -384,14 +384,11 @@
 
   // ---------- Broker-Kosten ----------
 
+  // Regulärer TER; befristete Erstattungsaktionen werden bewusst nicht angesetzt.
   function effectiveTer(broker, year, options) {
     if (options && options.useEtf210) return DEFAULT_DATA.etf210.ter;
     var b = broker || {};
-    var ter = Math.max(0, num(b.ter, 0));
-    var refundPct = clamp(num(b.refundPct, 0), 0, 100);
-    var until = num(b.refundUntilYear, 0);
-    if (until > 0 && year <= until) return ter * (1 - refundPct / 100);
-    return ter;
+    return Math.max(0, num(b.ter, 0));
   }
 
   function yearlyFeeRatePct(broker, year, options) {
@@ -446,13 +443,11 @@
     var kist = Math.round(num(src.kirchensteuer, def.kirchensteuer));
     s.kirchensteuer = d.tax.kistRates.indexOf(kist) >= 0 ? kist : 0;
     s.sachsen = toBool(src.sachsen, def.sachsen);
-    // Neue Sparrate gesamt; alte Zustände mit etfMonthly/monthlyBudget gnädig übernehmen
+    // AVD-Sparrate; alte Zustände mit etfMonthly/monthlyBudget gnädig übernehmen
     var savingsRaw = src.savingsRate !== undefined ? src.savingsRate
       : (src.etfMonthly !== undefined ? src.etfMonthly
         : (src.monthlyBudget !== undefined ? src.monthlyBudget : def.savingsRate));
     s.savingsRate = clamp(num(savingsRaw, def.savingsRate), 0, 1000000);
-    var etfName = (src.etfName !== undefined ? String(src.etfName) : def.etfName).trim().slice(0, 160);
-    s.etfName = etfName || def.etfName;
     s.useEtf210 = toBool(src.useEtf210, def.useEtf210);
     s.dynamic = clamp(num(src.dynamic, def.dynamic), 0, 20);
     s.returnRate = clamp(num(src.returnRate, def.returnRate), -5, 25);
@@ -472,8 +467,6 @@
       s.brokers[key] = {
         depotFee: clamp(num(sb.depotFee, defB.depotFee), 0, 10),
         ter: clamp(num(sb.ter, defB.ter), 0, 10),
-        refundPct: clamp(num(sb.refundPct, defB.refundPct), 0, 100),
-        refundUntilYear: clamp(Math.round(num(sb.refundUntilYear, defB.refundUntilYear)), 0, 2100),
         orderFeeYear: clamp(num(sb.orderFeeYear, defB.orderFeeYear), 0, 10000)
       };
     });
@@ -563,7 +556,7 @@
     if (src.brokers) {
       BROKER_KEYS.forEach(function (key) {
         var b = src.brokers[key] || {};
-        ['depotFee', 'ter', 'refundPct', 'refundUntilYear', 'orderFeeYear'].forEach(function (f) {
+        ['depotFee', 'ter', 'orderFeeYear'].forEach(function (f) {
           if (num(b[f], 0) < 0) errors.push('Broker-Konditionen dürfen nicht negativ sein.');
         });
       });
@@ -632,7 +625,7 @@
     var v = normalizeVariant(variantInput, state, d);
     var originBroker = state.brokers[v.broker] || d.brokers[v.broker];
     var zeroCosts = !!opts.zeroCosts;
-    var costBroker = zeroCosts ? { depotFee: 0, ter: 0, refundPct: 0, refundUntilYear: 0, orderFeeYear: 0 } : originBroker;
+    var costBroker = zeroCosts ? { depotFee: 0, ter: 0, orderFeeYear: 0 } : originBroker;
     var costOpts = { useEtf210: zeroCosts ? false : !!state.useEtf210 };
 
     var nA = Math.max(1, state.retirementAgeA - state.ageA);
@@ -922,23 +915,12 @@
     var refundGainsTax = gains * d.tax.capitalGainsTax;
     var refundPotAfterTax = refundPot - refundGainsTax;
 
-    // ETF-Rest: nicht ins AVD fließender Teil der Sparrate wächst außerhalb des AVD bis zum Rentenbeginn;
-    // Gewinne werden am Ende mit Abgeltungsteuer (inkl. 30 % Teilfreistellung) besteuert.
-    var etfRestValue = 0, etfRestContributions = 0;
-    for (var te = 0; te < T; te++) {
-      var etfYear = Math.max(0, state.savingsRate * 12 - (contribA[te] + contribB[te]));
-      etfRestValue = etfRestValue * (1 + gross) + etfYear;
-      etfRestContributions += etfYear;
-    }
-    var etfRestGains = Math.max(0, etfRestValue - etfRestContributions);
-    var etfRestTax = etfRestGains * d.tax.capitalGainsTax;
-    var etfRestNet = etfRestValue - etfRestTax;
-
     var costAccum = costs.accum.depot + costs.accum.product + costs.accum.order;
     var costPayout = costs.payout.depot + costs.payout.product + costs.payout.order;
     var totalCost = costAccum + costPayout;
     var costQuote = totalOwn > 0 ? totalCost / totalOwn * 100 : 0;
-    var netWealth = payoutNetTotal + terminalNet + refundPotAfterTax + etfRestNet;
+    // Nur AVD: ETF außerhalb des AVD wird nicht modelliert
+    var netWealth = payoutNetTotal + terminalNet + refundPotAfterTax;
     var realNetWealth = netWealth / Math.pow(1 + state.inflation / 100, T);
 
     var snapshots = [{ year: d.firstYear - 1, capital: 0, capitalNoCosts: 0 }];
@@ -999,10 +981,6 @@
       terminalCapital: terminalCapital,
       terminalTax: terminalTax,
       terminalNet: terminalNet,
-      etfRestContributions: etfRestContributions,
-      etfRestValue: etfRestValue,
-      etfRestTax: etfRestTax,
-      etfRestNet: etfRestNet,
       netWealth: netWealth,
       realNetWealth: realNetWealth,
       costs: {
@@ -1336,7 +1314,6 @@
     ['kist', 'kirchensteuer', 'int'],
     ['sachsen', 'sachsen', 'bool'],
     ['spar', 'savingsRate', 'num'],
-    ['etfName', 'etfName', 'str'],
     ['etf210', 'useEtf210', 'bool'],
     ['dyn', 'dynamic', 'num'],
     ['rendite', 'returnRate', 'num'],

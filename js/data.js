@@ -109,8 +109,6 @@
         status: 'angekündigt',
         depotFee: 0,
         ter: 0,
-        refundPct: 0,
-        refundUntilYear: 0,
         orderFeeYear: 0,
         productNote: 'Ausgewählte ETFs (iShares/Xtrackers/Vanguard) 0 % Produktkosten, Dauer offen; Standard-ETFs nicht offiziell bestätigt. ETF210 im Selbstentscheider wählbar zu 0,05 % TER (nicht TER-befreit).',
         notes: 'Standard-/Selbstentscheiderdepot 0 €; ausgewählte ETFs (iShares/DWS/Vanguard) ohne Produktkosten, Dauer offen; Einzelorder 1 €, Vermögensverwaltung 0,30 % p.a./Garantie 0,60 % p.a. nicht angesetzt.'
@@ -120,22 +118,18 @@
         status: 'angekündigt',
         depotFee: 0,
         ter: 0.15,
-        refundPct: 100,
-        refundUntilYear: 2027,
         orderFeeYear: 0,
-        productNote: 'Standard: Scalable MSCI AC World + Scalable EUR Fixed Income, je 0,15 % TER; 0 % TER bis 31.12.2027, danach 0,15 %. ETF210 im Selbstentscheider 0,05 % TER, nicht auf Rentenbonus-Liste.',
-        notes: '0 € Depot/Sparpläne; 0 % TER zugesagt mind. bis 31.12.2027 (Standard: Scalable MSCI AC World + Scalable EUR Fixed Income, je 0,15 % TER); danach Annahme 0,15 % p.a. TER; ETF210 im Selbstentscheider 0,05 % TER, nicht auf Rentenbonus-Liste.'
+        productNote: 'Standard: Scalable MSCI AC World + Scalable EUR Fixed Income, je 0,15 % TER (regulärer TER; befristete 0-%-Aktion nicht angesetzt). ETF210 im Selbstentscheider 0,05 % TER, nicht auf Rentenbonus-Liste.',
+        notes: '0 € Depot/Sparpläne; 0,15 % p.a. TER angenommen (regulärer TER; befristete Aktion bis 31.12.2027 bewusst nicht angesetzt); ETF210 im Selbstentscheider 0,05 % TER, nicht auf Rentenbonus-Liste.'
       },
       finanzenInvest: {
         name: 'Finanzen invest (früher finanzen.net ZERO)',
         status: 'angekündigt',
         depotFee: 0,
         ter: 0.09,
-        refundPct: 100,
-        refundUntilYear: 2030,
         orderFeeYear: 0,
-        productNote: 'Welt Start: Xtrackers MSCI AC World 1C + Xtrackers II EUR Corporate Bond 1C (je 0,09 % TER; 0 % bis 31.12.2030 bei aktivem Sparplan); keine freie Auswahl zum Start (Flex erst im Laufe 2027); ETF210 nicht verfügbar.',
-        notes: 'Welt Start: Xtrackers MSCI AC World 1C + Xtrackers II EUR Corporate Bond 1C je 0,09 % TER; 100 % TER-Erstattung bis 31.12.2030 bei aktivem Sparplan; ab 2031 zusätzlich ≥ 12 Trades/Jahr im Brokeragedepot (nicht modelliert); Riester-Übertrag ohne Fremdkostenerstattung.'
+        productNote: 'Welt Start: Xtrackers MSCI AC World 1C + Xtrackers II EUR Corporate Bond 1C (je 0,09 % TER; regulärer TER, befristete 0-%-Aktion nicht angesetzt); keine freie Auswahl zum Start (Flex erst im Laufe 2027); ETF210 nicht verfügbar.',
+        notes: 'Welt Start: Xtrackers MSCI AC World 1C + Xtrackers II EUR Corporate Bond 1C je 0,09 % TER (regulärer TER; befristete TER-Erstattung bis 31.12.2030 bewusst nicht angesetzt); ab 2031 zusätzlich ≥ 12 Trades/Jahr im Brokeragedepot (nicht modelliert); Riester-Übertrag ohne Fremdkostenerstattung.'
       }
     },
 
@@ -155,8 +149,7 @@
       zusatzbeitrag: 2.9,
       kirchensteuer: 0,
       sachsen: false,
-      savingsRate: 2500, // Sparrate gesamt €/Monat: Budget für Optimierer (×12) und Rest-ETF-Basis
-      etfName: 'Amundi Prime Global UCITS ETF Acc (ETF210)',
+      savingsRate: 2500, // AVD-Sparrate €/Monat: Budget für AVD-Beiträge (×12); ETF außerhalb wird nicht modelliert
       useEtf210: false,
       dynamic: 0,
       returnRate: 6,

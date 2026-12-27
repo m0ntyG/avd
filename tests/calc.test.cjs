@@ -417,7 +417,7 @@ test('normalizeState: neue Defaults inkl. Hausfrau, Kinderliste, kein Steuerklas
   assert.equal(d.cB, 120);
   assert.equal(d.constellation, 'A_direct_B_indirect');
   assert.equal(d.useEtf210, false);
-  assert.equal(d.etfName, 'Amundi Prime Global UCITS ETF Acc (ETF210)');
+  assert.equal('etfName' in d, false);
   assert.equal(d.children.length, 2);
   assert.deepEqual(d.children[0], { birthDate: '2020-06-15', status: 'standard', assign: 'A' });
   assert.deepEqual(d.children[1], { birthDate: '2022-06-15', status: 'standard', assign: 'A' });
@@ -470,7 +470,7 @@ test('normalizeState: Grenzen, Status-Fallback, ETF210 schließt Finanzen invest
     savingsRate: -5, kirchensteuer: 7, dynamic: 99, returnRate: 100, inflation: -99,
     retirementOtherFactor: 150, leibrenteRate: 50, leibrenteUntilAge: 50, payoutForm: 'quatsch',
     cA: 5000, cB: -3, useEtf210: true, selectedBroker: 'finanzenInvest',
-    brokers: { scalable: { depotFee: -1, ter: 99, refundPct: 500, refundUntilYear: -4, orderFeeYear: -2 } }
+    brokers: { scalable: { depotFee: -1, ter: 99, orderFeeYear: -2 } }
   });
   assert.equal(x.ageA, 65);
   assert.equal(x.ageB, 18);
@@ -496,8 +496,8 @@ test('normalizeState: Grenzen, Status-Fallback, ETF210 schließt Finanzen invest
   assert.equal(x.constellation, 'A_direct_only');
   assert.equal(x.brokers.scalable.depotFee, 0);
   assert.equal(x.brokers.scalable.ter, 10);
-  assert.equal(x.brokers.scalable.refundPct, 100);
-  assert.equal(x.brokers.scalable.refundUntilYear, 0);
+  assert.equal('refundPct' in x.brokers.scalable, false);
+  assert.equal('refundUntilYear' in x.brokers.scalable, false);
   assert.equal(x.brokers.scalable.orderFeeYear, 0);
   // Statuswechsel: unpassende Konstellation wird auf machbare zurückgesetzt
   const s = calc.normalizeState(baseState({ statusA: 'direct', statusB: 'direct', constellation: 'A_direct_B_indirect' }));
@@ -538,29 +538,34 @@ test('validateRaw: Statuspflicht, Kinderdaten, Altersgrenzen, ETF210-Broker', ()
 
 // ---------- Broker-Kosten & ETF210 ----------
 
-test('Effektive TER: aktualisierte Brokerdaten und befristete Erstattung', () => {
+test('Regulärer TER: keine befristeten Erstattungsaktionen der Anbieter', () => {
   assert.equal(data.brokers.scalable.ter, 0.15);
   assert.equal(data.brokers.tradeRepublic.ter, 0);
   assert.equal(data.brokers.finanzenInvest.ter, 0.09);
   const tr = data.brokers.tradeRepublic;
   const sc = data.brokers.scalable;
   const fi = data.brokers.finanzenInvest;
+  assert.equal('refundPct' in sc, false);
+  assert.equal('refundUntilYear' in sc, false);
+  assert.equal('refundPct' in fi, false);
+  assert.equal('refundUntilYear' in fi, false);
   assert.equal(calc.effectiveTer(tr, 2027), 0);
   assert.equal(calc.effectiveTer(tr, 2040), 0);
-  assert.equal(calc.effectiveTer(sc, 2027), 0);
-  approx(calc.effectiveTer(sc, 2028), 0.15, 1e-12);
+  assert.equal(calc.effectiveTer(sc, 2027), 0.15);
+  assert.equal(calc.effectiveTer(sc, 2028), 0.15);
   assert.equal(calc.effectiveTer(sc, 2030), 0.15);
-  assert.equal(calc.effectiveTer(fi, 2027), 0);
-  assert.equal(calc.effectiveTer(fi, 2030), 0);
-  approx(calc.effectiveTer(fi, 2031), 0.09, 1e-12);
+  assert.equal(calc.effectiveTer(fi, 2027), 0.09);
+  assert.equal(calc.effectiveTer(fi, 2030), 0.09);
+  assert.equal(calc.effectiveTer(fi, 2031), 0.09);
+  // Evtl. alte refund-Felder werden ignoriert
   const custom = { depotFee: 0.1, ter: 0.3, refundPct: 50, refundUntilYear: 2029, orderFeeYear: 12 };
-  approx(calc.effectiveTer(custom, 2029), 0.15, 1e-12);
+  approx(calc.effectiveTer(custom, 2029), 0.3, 1e-12);
   approx(calc.effectiveTer(custom, 2030), 0.3, 1e-12);
-  approx(calc.yearlyFeeRatePct(custom, 2029), 0.25, 1e-12);
-  assert.equal(calc.effectiveTer({ ter: 0.2, refundPct: 100, refundUntilYear: 0 }, 2027), 0.2);
+  approx(calc.yearlyFeeRatePct(custom, 2029), 0.4, 1e-12);
+  assert.equal(calc.effectiveTer({ ter: 0.2, refundPct: 100, refundUntilYear: 2027 }, 2027), 0.2);
 });
 
-test('ETF210-Modus: 0,05 % TER ignoriert Broker-TER/Erstattung, Finanzen invest nicht verfügbar', () => {
+test('ETF210-Modus: 0,05 % TER ignoriert Broker-TER, Finanzen invest nicht verfügbar', () => {
   const tr = data.brokers.tradeRepublic;
   const sc = data.brokers.scalable;
   assert.equal(data.etf210.isin, 'IE0009DRDY20');
@@ -568,8 +573,8 @@ test('ETF210-Modus: 0,05 % TER ignoriert Broker-TER/Erstattung, Finanzen invest 
   approx(calc.effectiveTer(tr, 2027, { useEtf210: true }), 0.05, 1e-12);
   approx(calc.effectiveTer(sc, 2028, { useEtf210: true }), 0.05, 1e-12);
   approx(calc.yearlyFeeRatePct({ depotFee: 0.1, ter: 3, refundPct: 100, refundUntilYear: 2099 }, 2027, { useEtf210: true }), 0.15, 1e-12);
-  // Ohne ETF210 gelten Broker-Werte
-  assert.equal(calc.effectiveTer({ ter: 0.2, refundPct: 100, refundUntilYear: 2027 }, 2027), 0);
+  // Ohne ETF210 gilt der reguläre Broker-TER
+  assert.equal(calc.effectiveTer({ ter: 0.2, refundPct: 100, refundUntilYear: 2027 }, 2027), 0.2);
   assert.deepEqual(calc.availableBrokerKeys({ useEtf210: true }), ['tradeRepublic', 'scalable']);
   assert.deepEqual(calc.availableBrokerKeys({ useEtf210: false }), ['tradeRepublic', 'scalable', 'finanzenInvest']);
   // ProductNotes vorhanden
@@ -654,8 +659,8 @@ test('Simulation Hausfrau-Default: zwei Depots, Zulagen 1315/Jahr, Kinder altern
   approx(r.payouts[17].capitalEndA, 0, 1e-6);
   approx(r.payouts[17].capitalEndB, 0, 1e-6);
   assert.equal(r.terminalCapital, 0);
-  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
-  assert.ok(r.etfRestNet > 0);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax, 1e-6);
+  assert.equal('etfRestNet' in r, false);
   approx(r.payoutNet, r.payoutGross - r.payoutTax, 1e-6);
   // Kein Steuervorteil bei 60k Alleinverdiener mit 2 Kindern → Topf 0
   assert.equal(r.taxBenefitTotal, 0);
@@ -773,7 +778,7 @@ test('Einmalentnahme 30 % je Vertrag und getrennte Startkapitalien', () => {
   approx(r.payouts[17].capitalEndA, 0, 1e-6);
   approx(r.payouts[17].capitalEndB, 0, 1e-6);
   assert.equal(r.terminalCapital, 0);
-  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax, 1e-6);
 });
 
 test('Leibrente: je Vertrag bis Annahmealter, Restkapital als Terminalvermögen', () => {
@@ -790,7 +795,7 @@ test('Leibrente: je Vertrag bis Annahmealter, Restkapital als Terminalvermögen'
   approx(r.terminalNet, r.terminalCapital - r.terminalTax, 1e-9);
   approx(r.payouts[0].grossA, r.endCapitalA * 0.05, 1e-6);
   approx(r.payouts[0].grossB, r.endCapitalB * 0.05, 1e-6);
-  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax, 1e-6);
   // Hohe Rate: Kapital vorzeitig verbraucht, kein Terminalvermögen
   const stateHigh = calc.normalizeState(baseState({ payoutForm: 'leibrente', leibrenteRate: 20 }));
   const rHigh = calc.evaluateVariant(stateHigh, { constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A', 'A'], broker: 'tradeRepublic' });
@@ -917,7 +922,7 @@ test('Steuererstattung und Refund-Topf bei hohem Einkommen (beide direkt, Zusamm
   assert.ok(r.refundPotAtRetirement > r.taxBenefitTotal);
   approx(r.refundGainsTax, (r.refundPotAtRetirement - r.taxBenefitTotal) * 0.184625, 1e-3);
   approx(r.refundPotAfterTax, r.refundPotAtRetirement - r.refundGainsTax, 1e-9);
-  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax, 1e-6);
   // Höheres Einkommen → höhere Auszahlungssteuer
   const low = calc.evaluateVariant(calc.normalizeState(baseState({ statusB: 'direct', bruttoA: 20000, bruttoB: 20000, children: kids([['2020-06-15'], ['2022-06-15']]) })), v);
   assert.equal(low.firstYear.tax.taxBenefit, 0);
@@ -1281,7 +1286,7 @@ test('Geförderte Beiträge: unter 120 € weder Zulage noch Sonderausgabenabzug
   assert.ok(a.rows.every(r => (r.variant.cA === 0 || r.variant.cA >= ded.minContribution) && (r.variant.cB === 0 || r.variant.cB >= ded.minContribution)));
   assert.equal(a.active.variant.cA, 0);
   assert.equal(a.active.variant.cB, 0);
-  assert.ok(a.active.result.etfRestNet > 0); // Rest bleibt im ETF und zählt zum Netto-Endvermögen
+  assert.equal(a.active.result.netWealth, 0); // nur AVD berechnet
 });
 
 test('Kinderlose PV-Zuschlag gilt nur in Jahren vor der Geburt eines späteren Kindes', () => {
@@ -1298,19 +1303,19 @@ test('Kinderlose PV-Zuschlag gilt nur in Jahren vor der Geburt eines späteren K
   assert.equal(rFuture.firstYear.tax.E0, rNone.firstYear.tax.E0);
 });
 
-test('Netto-Endvermögen enthält ETF-Rest nach Steuern; Depotwerte A/B getrennt in Varianten', () => {
+test('Nur AVD: kein ETF-Rest im Netto-Endvermögen; Depotwerte A/B getrennt in Varianten', () => {
   const r = calc.evaluateVariant(calc.normalizeState(baseState()), {
     constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A', 'A'], broker: 'tradeRepublic'
   });
-  assert.ok(r.etfRestContributions > 0);
-  approx(r.etfRestContributions, 32 * (2500 * 12 - 1920), 1e-6);
-  assert.ok(r.etfRestValue > r.etfRestContributions);
-  approx(r.etfRestNet, r.etfRestValue - (r.etfRestValue - r.etfRestContributions) * 0.184625, 1e-6);
-  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  assert.equal('etfRestContributions' in r, false);
+  assert.equal('etfRestValue' in r, false);
+  assert.equal('etfRestNet' in r, false);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax, 1e-6);
   assert.ok(r.endCapitalA > 0 && r.endCapitalB > 0);
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   assert.ok(app.includes('Depotwert A') && app.includes('Depotwert B'));
   assert.ok(app.includes('r.endCapitalA') && app.includes('r.endCapitalB'));
+  assert.ok(!app.includes('Rest ETF'));
 });
 
 test('Leere/ungültige Pflichtzahlen werden validiert statt still auf Defaults abgebildet', () => {
@@ -1331,7 +1336,7 @@ test('URL-Zustand: serializeQuery / parseQuery Roundtrip inkl. Kinder und Status
     statusA: 'direct', statusB: 'direct',
     children: kids([['2018-03-01', 'standard', 'B'], ['2021-11-11', 'ausbildung', 'A'], ['2015-01-01', 'behinderung', 'B']]),
     bruttoA: 75000, bruttoB: 42000, zusatzbeitrag: 3.4, kirchensteuer: 9, sachsen: true,
-    savingsRate: 250.5, etfName: 'Mein ETF (ABC)', useEtf210: true,
+    savingsRate: 250.5, useEtf210: true,
     dynamic: 2, returnRate: 5.5, inflation: 2.5, retirementOtherFactor: 65,
     lumpSum30: true, payoutForm: 'leibrente', leibrenteRate: 4.5, leibrenteUntilAge: 92,
     selectedBroker: 'scalable', constellation: 'bothDirect', cA: 900, cB: 120, preset: 'manual'
@@ -1345,7 +1350,7 @@ test('URL-Zustand: serializeQuery / parseQuery Roundtrip inkl. Kinder und Status
   const parsed = calc.parseQuery('?' + qs);
   const round = calc.normalizeState(Object.assign(clone(data.defaults), parsed));
   ['ageA', 'ageB', 'retirementAgeA', 'retirementAgeB', 'statusA', 'statusB', 'bruttoA', 'bruttoB',
-    'zusatzbeitrag', 'kirchensteuer', 'sachsen', 'savingsRate', 'etfName', 'useEtf210',
+    'zusatzbeitrag', 'kirchensteuer', 'sachsen', 'savingsRate', 'useEtf210',
     'dynamic', 'returnRate', 'inflation', 'retirementOtherFactor', 'lumpSum30', 'payoutForm',
     'leibrenteRate', 'leibrenteUntilAge', 'selectedBroker', 'constellation', 'cA', 'cB', 'preset'].forEach(k => {
     assert.deepEqual(round[k], s[k], 'Feld ' + k);
