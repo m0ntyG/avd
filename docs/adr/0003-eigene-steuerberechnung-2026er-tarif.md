@@ -1,0 +1,3 @@
+# Eigene Steuerberechnung mit 2026er-Tarifparametern
+
+Der Rechner berechnet Einkommensteuer, Soli und optional Kirchensteuer eigenständig aus Bruttoeinkommen, Pauschalen, Splitting und § 32a EStG statt einen Grenzsteuersatz als Eingabe zu verlangen. Da der 2027er Tarif (Einkommensteuerreformgesetz) am 27.12.2026 noch nicht beschlossen ist, sind die geltenden 2026er-Parameter zentral in `js/data.js` hinterlegt und austauschbar; die Brutto-zu-zvE-Umrechnung nutzt eine Lohnsteuer-Näherung (Werbungskosten-, Sonderausgaben-, Vorsorgepauschale) ohne KiSt-Sonderausgaben-Iteration. Vereinfachungen und Unsicherheiten stehen sichtbar in der App und im README.

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>Altersvorsorgedepot-Rechner – bestes Modell automatisch</title>
+  <meta name="description" content="Statischer Rechner für das Altersvorsorgedepot (AVD) ab 2027: schlägt automatisch das beste Modell und die beste Verteilung vor (zwei Depots, Zulagen, Steuern, Kinder, Broker, ETF210).">
+  <link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>Altersvorsorgedepot-Rechner</h1>
+      <p class="meta">
+        <span class="pill">Stand 27.12.2026</span>
+        <span class="pill">Rechtsstand ab Beitragsjahr 2027</span>
+        <span class="pill">Steuertarif 2026 (2027 noch nicht beschlossen)</span>
+      </p>
+      <p class="lead">Eingeben, was du weißt – der Rechner prüft alle machbaren Konstellationen, Beiträge, Kinderzuordnungen und Broker und schlägt das Modell mit dem höchsten Netto-Endvermögen vor.</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar no-print" aria-label="Eingaben">
+      <section class="panel">
+        <h2>Haushalt &amp; Sparen</h2>
+        <div class="field-row">
+          <div class="field">
+            <label for="ageA">Alter A</label>
+            <input id="ageA" type="number" min="18" max="65" step="1" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="ageB">Alter B</label>
+            <input id="ageB" type="number" min="18" max="65" step="1" inputmode="numeric">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="bruttoA">Brutto A (€/Jahr)</label>
+            <input id="bruttoA" type="number" min="0" step="1000" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="bruttoB">Brutto B (€/Jahr)</label>
+            <input id="bruttoB" type="number" min="0" step="1000" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="statusA">Status A</label>
+            <select id="statusA">
+              <option value="direct">direkt</option>
+              <option value="indirect">mittelbar</option>
+              <option value="none">nicht berechtigt</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="statusB">Status B</label>
+            <select id="statusB">
+              <option value="direct">direkt</option>
+              <option value="indirect">mittelbar</option>
+              <option value="none">nicht berechtigt</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">Direkt = eigene Förderberechtigung; mittelbar = Ehegatte eines direkt Berechtigten (120 € eigener Beitrag); nicht berechtigt = kein AVD-Vertrag.</p>
+        <div class="field">
+          <label for="savingsRate">Sparrate gesamt (€/Monat)</label>
+          <input id="savingsRate" type="number" min="0" step="50" inputmode="decimal">
+          <small>Der Optimierer nutzt die Sparrate × 12 als Jahresbudget; was nicht ins AVD fließt, bleibt im ETF.</small>
+        </div>
+        <p class="etf-line" id="etfNameHint"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Kinder</h2>
+        <p class="hint">Kindergeld-Status bestimmt die Förderfähigkeit im Kalenderjahr (voller Jahresbetrag, wenn in mindestens einem Monat Anspruch besteht; Behinderung unbegrenzt). Die Zuordnung A/B wählt der Optimierer und zeigt sie im Ergebnis.</p>
+        <div id="childrenList" class="children-list"></div>
+        <button type="button" id="addChild" class="btn-secondary btn-small">+ Kind</button>
+      </section>
+
+      <details class="panel fold adv">
+        <summary>Annahmen &amp; Steuern (Standardwerte)</summary>
+        <div class="fold-body">
+          <div class="field-row">
+            <div class="field">
+              <label for="retirementAgeA">Renteneintritt A</label>
+              <input id="retirementAgeA" type="number" min="65" max="70" step="1" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="retirementAgeB">Renteneintritt B</label>
+              <input id="retirementAgeB" type="number" min="65" max="70" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="zusatzbeitrag">Zusatzbeitrag KV (%)</label>
+              <input id="zusatzbeitrag" type="number" min="0" max="10" step="0.1" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="kirchensteuer">Kirchensteuer</label>
+              <select id="kirchensteuer">
+                <option value="0">0 %</option>
+                <option value="8">8 %</option>
+                <option value="9">9 %</option>
+              </select>
+            </div>
+          </div>
+          <div class="field checkbox">
+            <input id="sachsen" type="checkbox">
+            <label for="sachsen">Sachsen (Pflegeversicherung 2,3 % statt 1,8 %)</label>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="dynamic">Dynamik (% p.a.)</label>
+              <input id="dynamic" type="number" min="0" max="20" step="0.5" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="returnRate">Rendite (% p.a.)</label>
+              <input id="returnRate" type="number" min="-5" max="25" step="0.5" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="inflation">Inflation (% p.a.)</label>
+              <input id="inflation" type="number" min="-5" max="20" step="0.5" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="retirementOtherFactor">Ruhestands-zvE (% des bisherigen)</label>
+              <input id="retirementOtherFactor" type="number" min="0" max="100" step="5" inputmode="decimal">
+            </div>
+          </div>
+          <div class="field">
+            <label for="payoutForm">Auszahlform</label>
+            <select id="payoutForm">
+              <option value="auszahlplan">Auszahlungsplan (bis 85)</option>
+              <option value="leibrente">Leibrente (vereinfacht)</option>
+            </select>
+          </div>
+          <div class="field" id="fieldLeibrenteRate">
+            <label for="leibrenteRate">Leibrente: Jahresrate (% des Startkapitals)</label>
+            <input id="leibrenteRate" type="number" min="0.1" max="20" step="0.5" inputmode="decimal">
+          </div>
+          <div class="field" id="fieldLeibrenteUntilAge">
+            <label for="leibrenteUntilAge">Leibrente bis Alter</label>
+            <input id="leibrenteUntilAge" type="number" min="66" max="110" step="1" inputmode="numeric">
+          </div>
+          <div class="field checkbox" id="fieldLumpSum">
+            <input id="lumpSum30" type="checkbox">
+            <label for="lumpSum30">30 % Einmalentnahme zu Beginn (je Vertrag, Auszahlungsplan)</label>
+          </div>
+          <div class="field">
+            <label for="etfName">ETF außerhalb AVD (Name)</label>
+            <input id="etfName" type="text" maxlength="160" autocomplete="off">
+          </div>
+          <div class="field checkbox">
+            <input id="useEtf210" type="checkbox">
+            <label for="useEtf210">ETF210 im AVD nutzen (0,05 % TER, nur Trade Republic/Scalable-Selbstentscheider; Finanzen invest entfällt)</label>
+          </div>
+          <p class="hint">Steuerklassen haben keinen Einfluss auf Jahressteuer, Splitting und Günstigerprüfung (nur Lohnsteuerabzug) – daher kein Eingabefeld.</p>
+        </div>
+      </details>
+
+      <details class="panel fold adv">
+        <summary>Broker-Konditionen (editierbar)</summary>
+        <div class="fold-body">
+          <p class="hint" id="brokerModeNote"></p>
+          <p class="hint">Editierbare Annahmen (Ankündigungen vor Marktstart, keine geprüften Effektivkosten). Depotgebühr und TER in % p.a. auf das Depotvermögen, Orderkosten in €/Jahr und Vertrag.</p>
+          <div id="brokerTable" class="broker-table-wrap"></div>
+          <button type="button" id="resetBrokers" class="btn-secondary">Standardwerte wiederherstellen</button>
+        </div>
+      </details>
+    </aside>
+
+    <main class="results">
+      <div id="validation" class="validation" role="status" aria-live="polite" hidden></div>
+      <div id="blockedMessage" class="panel blocked" role="alert" hidden></div>
+
+      <div id="resultsBody" class="results-body">
+        <section id="recommendation" class="panel recommendation" aria-live="polite"></section>
+
+        <section id="kpis" class="kpi-grid" aria-label="Kennzahlen"></section>
+
+        <details class="panel fold">
+          <summary>Details: Verlauf &amp; Varianten</summary>
+          <div class="fold-body">
+            <h3>AVD-Kapital mit und ohne Kosten</h3>
+            <p class="hint">Kombiniertes Kapital beider Depots (A+B) im Zeitverlauf bis zum späteren Renteneintritt; früherer Rentenbeginn eines Depots zeigt bereits dessen Auszahlphase.</p>
+            <div id="chart" class="chart-wrap"></div>
+            <h3>Variantenvergleich</h3>
+            <p class="hint">Alle bewerteten Varianten im Budget, dedupliziert und nach Netto-Endvermögen sortiert. „Empfehlung“ markiert die beste Variante (Rang 1); „Kinder A/B“ = zugeordnete Kinder.</p>
+            <div id="compareWrap" class="table-wrap"></div>
+          </div>
+        </details>
+
+        <details class="panel fold">
+          <summary>Auszahlungsplan</summary>
+          <div class="fold-body">
+            <h3 id="payoutTitle">Auszahlphase</h3>
+            <div id="payoutInfo" class="payout-info"></div>
+            <div id="payoutWrap" class="table-wrap"></div>
+          </div>
+        </details>
+
+        <details class="panel fold">
+          <summary>Kostenaufschlüsselung</summary>
+          <div class="fold-body">
+            <h3>Aufschlüsselung des besten Modells</h3>
+            <div id="detailsWrap"></div>
+          </div>
+        </details>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p class="disclaimer"><strong>Keine Steuer- oder Anlageberatung.</strong> Anbieterkonditionen sind Ankündigungen vor Marktstart und können sich ändern; Effektivkosten/PIB lagen noch nicht vor. Alle Angaben ohne Gewähr.</p>
+      <details class="footer-fold">
+        <summary>Annahmen, Quellen &amp; Haftung</summary>
+        <div class="fold-body">
+          <h2>Annahmen &amp; Vereinfachungen</h2>
+          <ul>
+            <li><strong>Bestes Modell automatisch:</strong> Der Rechner prüft alle zu den Statusangaben passenden Konstellationen, Beitragsaufteilungen (Breakpoints + Budget-Komplemente), Kinderzuordnungen und verfügbaren Broker und wählt das höchste Netto-Endvermögen im Budget (Sparrate × 12).</li>
+            <li><strong>Getrennte Depots A/B:</strong> Jede förderberechtigte Person hat ein eigenes Konto mit eigenem Ansparhorizont (Alter bis Renteneintritt) und eigener Auszahlphase ab ihrem Renteneintrittsalter; Beiträge, Zulagen, Kosten und Kapital werden je Vertrag geführt (Broker-Konditionen für beide gleich).</li>
+            <li><strong>Hausfrau/Hausmann (mittelbar berechtigt):</strong> eigener Eigenbeitrag 120 €/Jahr (modelliert 0 oder 120 €), eigene Grundzulage min(175 €; Grundzulage des direkt Berechtigten), Kinderzulage 100 % des maßgeblichen Beitrags des direkt Berechtigten (max. 300 €/Kind); setzt direkte Berechtigung und eigenen Beitrag ≥ 120 € voraus. Bruttoeinkommen 0 € → 0 € zvE und 0 € Ruhestands-Einkommen.</li>
+            <li><strong>Status &amp; Konstellationen:</strong> mindestens ein Ehegatte muss direkt förderberechtigt sein. Es werden nur zu den Statusangaben passende Konstellationen bewertet (beide direkt: beide direkt / nur A / nur B; A direkt &amp; B mittelbar: A direkt/B mittelbar oder nur A; usw.). „Nur A“/„Nur B“ bedeutet ein einziger Direktvertrag ohne Vertrag der anderen Person.</li>
+            <li><strong>Beiträge:</strong> nur geförderte Eigenbeiträge bis 1.800 €/Jahr/Person (Mindestbeitrag 120 €), Dynamik bis zur Kappung bei 1.800 €; Budget oberhalb der Fördergrenze bleibt außerhalb des AVD im ETF. Mittelbarer Beitrag bleibt konstant 120 €.</li>
+            <li><strong>Kinder:</strong> Kinderzulage max. 300 €/Kind/Jahr, volle Jahreszulage, wenn das Kind im Kalenderjahr in mindestens einem Monat kindergeldberechtigt ist. Maßgeblich ist das Alter am Monatsersten (Geburtstag am 1. → kein Anspruch in dem Monat; Geburtstag am 2. → Anspruch im Geburtsmonat); noch nicht geborene Kinder zählen ab dem Geburtsmonat. Grenzen: Standard bis 18, arbeitssuchend 18–21, Ausbildung/Studium 18–25, Behinderung unbegrenzt (Behinderung vor 25 unterstellt). Für 2027 gilt standardmäßig die Zuordnung Mutter/Vater – der Rechner erlaubt freie Zuordnung und optimiert sie.</li>
+            <li><strong>Berufseinsteigerbonus:</strong> 200 € einmalig je direkt berechtigter Person im ersten Beitragsjahr, wenn Alter zu Beginn &lt; 25 Jahre und eigener Beitrag ≥ 120 €; zählt nicht zur Günstigerprüfung und nicht zum Sonderausgabenabzug.</li>
+            <li><strong>Steuer:</strong> Steuertarif 2026 (§ 32a EStG) mit Splitting in jedem Jahr; Solidaritätszuschlag (Freigrenzen 20.350 €/40.700 €, Milderungszone) und Kirchensteuer 0/8/9 % auf die festzusetzende Einkommensteuer. Kirchensteuer wird nicht als Sonderausgabe zurückgerechnet. Steuerklassen haben keinen Einfluss auf Jahressteuer, Splitting und Günstigerprüfung (nur Lohnsteuerabzug) – daher kein Eingabefeld.</li>
+            <li><strong>Brutto → zvE:</strong> Näherung mit Werbungskostenpauschbetrag 1.230 €, Sonderausgaben 36 € je Ehegatte, Vorsorgepauschale mit RV 9,3 % (BBG 106.200 €), KV 7,0 % + ½ Zusatzbeitrag (BBG 76.500 €), PV 1,8 %/2,3 % (Sachsen) + 0,9 % kinderlos (BBG 76.500 €), AV 1,3 % (BBG 106.200 €) nur wenn KV+PV+AV ≤ 1.900 €. Pro Person: in Arbeitsjahren zvE aus Brutto, ab Renteneintritt Faktor (Standard 70 %) × bisheriges zvE; Hausfrau mit 0 € Brutto hat 0 € Ruhestands-Einkommen.</li>
+            <li><strong>Jahressteuer &amp; Günstigerprüfung:</strong> Haushaltsbasis = Arbeits-/Ruhestands-zvE beider Personen + AVD-Auszahlungen (abzüglich 102 € Werbungskostenpauschbetrag einmal je Jahr, wenn Auszahlungen anfallen). E0 = Tarif auf Basis inkl. Auszahlungen, E1 = Tarif auf max(0, Basis − D); Z* = Grund- und Kinderzulagen (ohne Bonus). Ist E0 − E1 &gt; Z*, wird die Einkommensteuer E1 + Z* festgesetzt, sonst E0. Die Gutschrift für den Steuererstattungstopf ist die Differenz der Gesamtsteuer (ESt + Soli + KiSt) ohne/mit AVD; die Auszahlungssteuer ist die Differenz der Gesamtsteuer auf Basis inkl./exkl. Auszahlungen (ohne D).</li>
+            <li><strong>Steuererstattungstopf:</strong> jährliche Gutschriften wachsen bis zum Zeitpunkt, an dem beide rentenberechtigt sind (t = max. Ansparjahre A/B), mit derselben Nettorendite des Brokers und werden dann mit 18,4625 % auf Gewinne besteuert (Abgeltungsteuer 26,375 % × 70 % Teilfreistellung). Danach konstant.</li>
+            <li><strong>Auszahlphase:</strong> Auszahlungsplan bis Alter 85 je Vertrag (jährliche Annuität bei Nettorendite, jährlich neu berechnet), optional 30 % Einmalentnahme zu Beginn je Vertrag (im ersten Auszahljahr besteuert). Leibrente vereinfacht: fester Prozentsatz des jeweiligen Startkapitals bis Annahmealter (je Person) bzw. Kapitalverbrauch; Restkapital am Ende zählt als Terminalvermögen (nicht zusätzlich besteuert). Überlappen Auszahlungen mit Arbeitsjahren des anderen Ehegatten, wird die Haushaltsbasis entsprechend gemischt.</li>
+            <li><strong>Kosten:</strong> Depot-/Verwaltungsgebühr und effektive Produktkosten (TER nach befristeter Erstattung) auf das jeweilige Vertragsvermögen, Orderkosten als Festbetrag je Jahr und aktivem Vertrag; Anspar- und Auszahlphase sowie je Vertrag getrennt ausgewiesen. Total Cost, Kostenquote (auf Eigenbeiträge) und Kostenwirkung (Endkapital/Netto-Endvermögen ohne Kosten minus mit Kosten).</li>
+            <li><strong>Netto-Endvermögen:</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen + Steuererstattungstopf nach Steuern; Realwert diskontiert über max. Ansparjahre mit der Inflation.</li>
+            <li><strong>ETF210:</strong> Amundi Prime Global UCITS ETF Acc, ISIN IE0009DRDY20, TER 0,05 %, SRI 4, AVD-fähig – bestehende Anteile können aber nicht ins AVD übertragen werden. Normales Depot bei allen drei Brokern mit 0-€-Sparplan möglich; im AVD nur Trade Republic/Scalable-Selbstentscheider (0,05 % TER, nicht TER-befreit), Finanzen invest nicht zum Start. Im ETF210-Modus werden Broker-TER/Erstattung ignoriert und Finanzen invest ausgeschlossen.</li>
+            <li>Steuern, Inflation und Renditen sind Modellgrößen; die tatsächliche Entwicklung, Steuerlast und Anbieterkonditionen können abweichen.</li>
+          </ul>
+          <h2>Quellen (abgerufen 27.12.2026)</h2>
+          <ul class="sources">
+            <li><a href="https://www.recht.bund.de/bgbl/1/2026/156/regelungstext.pdf" target="_blank" rel="noopener noreferrer">Altersvorsorgereformgesetz, BGBl. 2026 I Nr. 156</a></li>
+            <li><a href="https://www.bundesfinanzministerium.de/Content/DE/FAQ/reform-der-privaten-altersvorsorge.html" target="_blank" rel="noopener noreferrer">BMF-FAQ zur Reform der privaten Altersvorsorge</a></li>
+            <li><a href="https://www.bzst.de/DE/Unternehmen/RenteVorsorge/ZertifizierungAltersvorsorgeprodukte/ListeZertifikate/listezertifikate_node.html" target="_blank" rel="noopener noreferrer">BZSt-Zertifikatsliste</a></li>
+            <li><a href="https://www.test.de/Altersvorsorgedepot-Riester-Vergleichsrechner-Zulagen-Steuervorteil-6353182-0/" target="_blank" rel="noopener noreferrer">Stiftung Warentest: Altersvorsorgedepot-Vergleichsrechner</a></li>
+            <li><a href="https://www.test.de/Altersvorsorgedepot-Preiskampf-der-Anbieter-ING-Trade-Republic-Smartbroker-6335719-0/" target="_blank" rel="noopener noreferrer">Stiftung Warentest: Preiskampf der Anbieter</a></li>
+            <li><a href="https://www.verbraucherzentrale.de/wissen/geld-versicherungen/altersvorsorge/das-neue-altersvorsorgedepot-in-3-minuten-verstehen-126897" target="_blank" rel="noopener noreferrer">Verbraucherzentrale: Das neue Altersvorsorgedepot</a></li>
+            <li><a href="https://traderepublic.com/de-de/altersvorsorgedepot" target="_blank" rel="noopener noreferrer">Trade Republic: Altersvorsorgedepot</a></li>
+            <li><a href="https://de.scalable.capital/altersvorsorgedepot" target="_blank" rel="noopener noreferrer">Scalable Capital: Altersvorsorgedepot</a></li>
+            <li><a href="https://de.scalable.capital/altersvorsorgedepot#faq" target="_blank" rel="noopener noreferrer">Scalable Capital: FAQ Altersvorsorgedepot</a></li>
+            <li><a href="https://www.finanzeninvest.de/altersvorsorgedepot/" target="_blank" rel="noopener noreferrer">Finanzen invest: Altersvorsorgedepot</a></li>
+            <li><a href="https://www.finanzeninvest.de/presse/" target="_blank" rel="noopener noreferrer">Finanzen invest: Pressemitteilungen</a></li>
+            <li><a href="https://www.amundi.de/retail/product/view/IE0009DRDY20" target="_blank" rel="noopener noreferrer">Amundi: Prime Global UCITS ETF Acc (ETF210, IE0009DRDY20) – Produktseite &amp; KID</a></li>
+            <li><a href="https://www.gesetze-im-internet.de/estg/__32a.html" target="_blank" rel="noopener noreferrer">§ 32a EStG</a></li>
+            <li><a href="https://www.gesetze-im-internet.de/estg/__63.html" target="_blank" rel="noopener noreferrer">§ 63 EStG (Kinder)</a></li>
+            <li><a href="https://www.gesetze-im-internet.de/estg/__66.html" target="_blank" rel="noopener noreferrer">§ 66 EStG (Höhe des Kindergeldes)</a></li>
+            <li><a href="https://www.gesetze-im-internet.de/estg/__79.html" target="_blank" rel="noopener noreferrer">§ 79 EStG (Kinderzulage)</a></li>
+            <li><a href="https://www.gesetze-im-internet.de/solzg_1995/__3.html" target="_blank" rel="noopener noreferrer">SolzG 1995 § 3</a></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </footer>
+
+  <script src="js/data.js?v=5"></script>
+  <script src="js/calc.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
+</body>
+</html>
