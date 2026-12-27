@@ -59,7 +59,7 @@ _Avoid_: Aufteilung, Split
 ## Auszahlung und Kosten
 
 **Auszahlungsplan**:
-Auszahlungsform des **Altersvorsorgedepots** mit monatlichen Auszahlungen mindestens bis zum 85. Lebensjahr, alle drei Jahre neu berechnet, optional bis zu 30 % Einmalentnahme zu Beginn.
+Auszahlungsform des **Altersvorsorgedepots** mit jährlichen Auszahlungen bis zum 85. Lebensjahr, jährlich neu berechnet, optional bis zu 30 % Einmalentnahme zu Beginn. Im Rechner vereinfacht modelliert.
 _Avoid_: Rentenplan, Entnahmeplan
 
 **Leibrente**:

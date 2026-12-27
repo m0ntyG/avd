@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Altersvorsorgedepot-Rechner – bestes Modell automatisch</title>
   <meta name="description" content="Statischer Rechner für das Altersvorsorgedepot (AVD) ab 2027: schlägt automatisch das beste Modell und die beste Verteilung vor (zwei Depots, Zulagen, Steuern, Kinder, Broker, ETF210).">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <header class="topbar">
@@ -17,7 +17,7 @@
         <span class="pill">Rechtsstand ab Beitragsjahr 2027</span>
         <span class="pill">Steuertarif 2026 (2027 noch nicht beschlossen)</span>
       </p>
-      <p class="lead">Eingeben, was du weißt – der Rechner prüft alle machbaren Konstellationen, Beiträge, Kinderzuordnungen und Broker und schlägt das Modell mit dem höchsten Netto-Endvermögen vor.</p>
+      <p class="lead">Eingeben, was du weißt – der Rechner prüft alle machbaren Konstellationen, Beiträge, Kinderzuordnungen und Broker und schlägt das Modell mit dem höchsten Netto-Endvermögen (AVD + ETF-Rest) vor.</p>
     </div>
   </header>
 
@@ -67,14 +67,14 @@
         <div class="field">
           <label for="savingsRate">Sparrate gesamt (€/Monat)</label>
           <input id="savingsRate" type="number" min="0" step="50" inputmode="decimal">
-          <small>Der Optimierer nutzt die Sparrate × 12 als Jahresbudget; was nicht ins AVD fließt, bleibt im ETF.</small>
+          <small>Der Rechner nutzt die Sparrate × 12 als Jahresbudget; was nicht ins AVD fließt, bleibt im ETF.</small>
         </div>
         <p class="etf-line" id="etfNameHint"></p>
       </section>
 
       <section class="panel">
         <h2>Kinder</h2>
-        <p class="hint">Kindergeld-Status bestimmt die Förderfähigkeit im Kalenderjahr (voller Jahresbetrag, wenn in mindestens einem Monat Anspruch besteht; Behinderung unbegrenzt). Die Zuordnung A/B wählt der Optimierer und zeigt sie im Ergebnis.</p>
+        <p class="hint">Kindergeld-Status bestimmt die Förderfähigkeit im Kalenderjahr (voller Jahresbetrag, wenn in mindestens einem Monat Anspruch besteht; Behinderung unbegrenzt). Die Zuordnung A/B wählt der Rechner und zeigt sie im Ergebnis.</p>
         <div id="childrenList" class="children-list"></div>
         <button type="button" id="addChild" class="btn-secondary btn-small">+ Kind</button>
       </section>
@@ -117,13 +117,13 @@
             </div>
             <div class="field">
               <label for="returnRate">Rendite (% p.a.)</label>
-              <input id="returnRate" type="number" min="-5" max="25" step="0.5" inputmode="decimal">
+              <input id="returnRate" type="number" min="-5" max="25" step="0.5" inputmode="text">
             </div>
           </div>
           <div class="field-row">
             <div class="field">
               <label for="inflation">Inflation (% p.a.)</label>
-              <input id="inflation" type="number" min="-5" max="20" step="0.5" inputmode="decimal">
+              <input id="inflation" type="number" min="-5" max="20" step="0.5" inputmode="text">
             </div>
             <div class="field">
               <label for="retirementOtherFactor">Ruhestands-zvE (% des bisherigen)</label>
@@ -177,7 +177,7 @@
       <div id="blockedMessage" class="panel blocked" role="alert" hidden></div>
 
       <div id="resultsBody" class="results-body">
-        <section id="recommendation" class="panel recommendation" aria-live="polite"></section>
+        <section id="recommendation" class="panel recommendation"></section>
 
         <section id="kpis" class="kpi-grid" aria-label="Kennzahlen"></section>
 
@@ -221,20 +221,20 @@
         <div class="fold-body">
           <h2>Annahmen &amp; Vereinfachungen</h2>
           <ul>
-            <li><strong>Bestes Modell automatisch:</strong> Der Rechner prüft alle zu den Statusangaben passenden Konstellationen, Beitragsaufteilungen (Breakpoints + Budget-Komplemente), Kinderzuordnungen und verfügbaren Broker und wählt das höchste Netto-Endvermögen im Budget (Sparrate × 12).</li>
+            <li><strong>Bestes Modell automatisch:</strong> Der Rechner prüft alle zu den Statusangaben passenden Konstellationen, Beitragskombinationen (Breakpoints + Budget-Komplemente), Kinderzuordnungen und verfügbaren Broker und wählt das höchste Netto-Endvermögen im Budget (Sparrate × 12, inklusive ETF-Rest außerhalb des AVD).</li>
             <li><strong>Getrennte Depots A/B:</strong> Jede förderberechtigte Person hat ein eigenes Konto mit eigenem Ansparhorizont (Alter bis Renteneintritt) und eigener Auszahlphase ab ihrem Renteneintrittsalter; Beiträge, Zulagen, Kosten und Kapital werden je Vertrag geführt (Broker-Konditionen für beide gleich).</li>
             <li><strong>Hausfrau/Hausmann (mittelbar berechtigt):</strong> eigener Eigenbeitrag 120 €/Jahr (modelliert 0 oder 120 €), eigene Grundzulage min(175 €; Grundzulage des direkt Berechtigten), Kinderzulage 100 % des maßgeblichen Beitrags des direkt Berechtigten (max. 300 €/Kind); setzt direkte Berechtigung und eigenen Beitrag ≥ 120 € voraus. Bruttoeinkommen 0 € → 0 € zvE und 0 € Ruhestands-Einkommen.</li>
             <li><strong>Status &amp; Konstellationen:</strong> mindestens ein Ehegatte muss direkt förderberechtigt sein. Es werden nur zu den Statusangaben passende Konstellationen bewertet (beide direkt: beide direkt / nur A / nur B; A direkt &amp; B mittelbar: A direkt/B mittelbar oder nur A; usw.). „Nur A“/„Nur B“ bedeutet ein einziger Direktvertrag ohne Vertrag der anderen Person.</li>
             <li><strong>Beiträge:</strong> nur geförderte Eigenbeiträge bis 1.800 €/Jahr/Person (Mindestbeitrag 120 €), Dynamik bis zur Kappung bei 1.800 €; Budget oberhalb der Fördergrenze bleibt außerhalb des AVD im ETF. Mittelbarer Beitrag bleibt konstant 120 €.</li>
-            <li><strong>Kinder:</strong> Kinderzulage max. 300 €/Kind/Jahr, volle Jahreszulage, wenn das Kind im Kalenderjahr in mindestens einem Monat kindergeldberechtigt ist. Maßgeblich ist das Alter am Monatsersten (Geburtstag am 1. → kein Anspruch in dem Monat; Geburtstag am 2. → Anspruch im Geburtsmonat); noch nicht geborene Kinder zählen ab dem Geburtsmonat. Grenzen: Standard bis 18, arbeitssuchend 18–21, Ausbildung/Studium 18–25, Behinderung unbegrenzt (Behinderung vor 25 unterstellt). Für 2027 gilt standardmäßig die Zuordnung Mutter/Vater – der Rechner erlaubt freie Zuordnung und optimiert sie.</li>
+            <li><strong>Kinder:</strong> Kinderzulage max. 300 €/Kind/Jahr, volle Jahreszulage, wenn das Kind im Kalenderjahr in mindestens einem Monat kindergeldberechtigt ist. Maßgeblich ist das Alter am Monatsersten (Geburtstag am 1. → kein Anspruch in dem Monat; Geburtstag am 2. → Anspruch im Geburtsmonat); noch nicht geborene Kinder zählen ab dem Geburtsmonat. Grenzen: Standard bis 18, arbeitssuchend 18–21, Ausbildung/Studium 18–25, Behinderung unbegrenzt (Behinderung vor 25 unterstellt). Für 2027 gilt standardmäßig die Zuordnung Mutter/Vater – der Rechner erlaubt freie Zuordnung und wählt sie automatisch.</li>
             <li><strong>Berufseinsteigerbonus:</strong> 200 € einmalig je direkt berechtigter Person im ersten Beitragsjahr, wenn Alter zu Beginn &lt; 25 Jahre und eigener Beitrag ≥ 120 €; zählt nicht zur Günstigerprüfung und nicht zum Sonderausgabenabzug.</li>
             <li><strong>Steuer:</strong> Steuertarif 2026 (§ 32a EStG) mit Splitting in jedem Jahr; Solidaritätszuschlag (Freigrenzen 20.350 €/40.700 €, Milderungszone) und Kirchensteuer 0/8/9 % auf die festzusetzende Einkommensteuer. Kirchensteuer wird nicht als Sonderausgabe zurückgerechnet. Steuerklassen haben keinen Einfluss auf Jahressteuer, Splitting und Günstigerprüfung (nur Lohnsteuerabzug) – daher kein Eingabefeld.</li>
-            <li><strong>Brutto → zvE:</strong> Näherung mit Werbungskostenpauschbetrag 1.230 €, Sonderausgaben 36 € je Ehegatte, Vorsorgepauschale mit RV 9,3 % (BBG 106.200 €), KV 7,0 % + ½ Zusatzbeitrag (BBG 76.500 €), PV 1,8 %/2,3 % (Sachsen) + 0,9 % kinderlos (BBG 76.500 €), AV 1,3 % (BBG 106.200 €) nur wenn KV+PV+AV ≤ 1.900 €. Pro Person: in Arbeitsjahren zvE aus Brutto, ab Renteneintritt Faktor (Standard 70 %) × bisheriges zvE; Hausfrau mit 0 € Brutto hat 0 € Ruhestands-Einkommen.</li>
+            <li><strong>Brutto → zvE:</strong> Näherung mit Werbungskostenpauschbetrag 1.230 €, Sonderausgaben 36 € je Ehegatte, Vorsorgepauschale mit RV 9,3 % (BBG 106.200 €), KV 7,0 % + ½ Zusatzbeitrag (BBG 76.500 €), PV 1,8 %/2,3 % (Sachsen) + 0,9 % kinderlos (BBG 76.500 €), AV 1,3 % (BBG 106.200 €) nur anteilig, soweit KV+PV+AV ≤ 1.900 €. Pro Person: in Arbeitsjahren zvE aus Brutto, ab Renteneintritt Faktor (Standard 70 %) × bisheriges zvE; Hausfrau mit 0 € Brutto hat 0 € Ruhestands-Einkommen.</li>
             <li><strong>Jahressteuer &amp; Günstigerprüfung:</strong> Haushaltsbasis = Arbeits-/Ruhestands-zvE beider Personen + AVD-Auszahlungen (abzüglich 102 € Werbungskostenpauschbetrag einmal je Jahr, wenn Auszahlungen anfallen). E0 = Tarif auf Basis inkl. Auszahlungen, E1 = Tarif auf max(0, Basis − D); Z* = Grund- und Kinderzulagen (ohne Bonus). Ist E0 − E1 &gt; Z*, wird die Einkommensteuer E1 + Z* festgesetzt, sonst E0. Die Gutschrift für den Steuererstattungstopf ist die Differenz der Gesamtsteuer (ESt + Soli + KiSt) ohne/mit AVD; die Auszahlungssteuer ist die Differenz der Gesamtsteuer auf Basis inkl./exkl. Auszahlungen (ohne D).</li>
             <li><strong>Steuererstattungstopf:</strong> jährliche Gutschriften wachsen bis zum Zeitpunkt, an dem beide rentenberechtigt sind (t = max. Ansparjahre A/B), mit derselben Nettorendite des Brokers und werden dann mit 18,4625 % auf Gewinne besteuert (Abgeltungsteuer 26,375 % × 70 % Teilfreistellung). Danach konstant.</li>
-            <li><strong>Auszahlphase:</strong> Auszahlungsplan bis Alter 85 je Vertrag (jährliche Annuität bei Nettorendite, jährlich neu berechnet), optional 30 % Einmalentnahme zu Beginn je Vertrag (im ersten Auszahljahr besteuert). Leibrente vereinfacht: fester Prozentsatz des jeweiligen Startkapitals bis Annahmealter (je Person) bzw. Kapitalverbrauch; Restkapital am Ende zählt als Terminalvermögen (nicht zusätzlich besteuert). Überlappen Auszahlungen mit Arbeitsjahren des anderen Ehegatten, wird die Haushaltsbasis entsprechend gemischt.</li>
+            <li><strong>Auszahlphase:</strong> Auszahlungsplan bis Alter 85 je Vertrag (jährliche Auszahlung bei Nettorendite, jährlich neu berechnet), optional 30 % Einmalentnahme zu Beginn je Vertrag (im ersten Auszahljahr besteuert). Leibrente vereinfacht: fester Prozentsatz des jeweiligen Startkapitals bis Annahmealter (je Person) bzw. Kapitalverbrauch; Restkapital am Ende zählt als Terminalvermögen und wird nachgelagert besteuert (einmalige Besteuerung im Jahr nach Ende des Auszahlzeitraums). Überlappen Auszahlungen mit Arbeitsjahren des anderen Ehegatten, wird die Haushaltsbasis entsprechend gemischt.</li>
             <li><strong>Kosten:</strong> Depot-/Verwaltungsgebühr und effektive Produktkosten (TER nach befristeter Erstattung) auf das jeweilige Vertragsvermögen, Orderkosten als Festbetrag je Jahr und aktivem Vertrag; Anspar- und Auszahlphase sowie je Vertrag getrennt ausgewiesen. Total Cost, Kostenquote (auf Eigenbeiträge) und Kostenwirkung (Endkapital/Netto-Endvermögen ohne Kosten minus mit Kosten).</li>
-            <li><strong>Netto-Endvermögen:</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen + Steuererstattungstopf nach Steuern; Realwert diskontiert über max. Ansparjahre mit der Inflation.</li>
+            <li><strong>Netto-Endvermögen:</strong> Summe der Netto-Auszahlungen aller Jahre + Terminalvermögen nach Steuern + Steuererstattungstopf nach Steuern + ETF-Rest (nicht ins AVD fließende Sparrate, investiert bis zum Rentenbeginn, Gewinne nach Abgeltungsteuer inkl. 30 % Teilfreistellung); Realwert diskontiert über max. Ansparjahre mit der Inflation.</li>
             <li><strong>ETF210:</strong> Amundi Prime Global UCITS ETF Acc, ISIN IE0009DRDY20, TER 0,05 %, SRI 4, AVD-fähig – bestehende Anteile können aber nicht ins AVD übertragen werden. Normales Depot bei allen drei Brokern mit 0-€-Sparplan möglich; im AVD nur Trade Republic/Scalable-Selbstentscheider (0,05 % TER, nicht TER-befreit), Finanzen invest nicht zum Start. Im ETF210-Modus werden Broker-TER/Erstattung ignoriert und Finanzen invest ausgeschlossen.</li>
             <li>Steuern, Inflation und Renditen sind Modellgrößen; die tatsächliche Entwicklung, Steuerlast und Anbieterkonditionen können abweichen.</li>
           </ul>
@@ -263,8 +263,8 @@
     </div>
   </footer>
 
-  <script src="js/data.js?v=5"></script>
-  <script src="js/calc.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/data.js?v=6"></script>
+  <script src="js/calc.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>

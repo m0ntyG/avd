@@ -89,7 +89,6 @@
       if (raw) stored = JSON.parse(raw) || {};
     } catch (e) { stored = {}; }
     var merged = Object.assign({}, data.defaults, stored, fromUrl);
-    if (fromUrl.brokers) merged.brokers = fromUrl.brokers;
     var s = calc.normalizeState(merged);
     s.preset = 'besteVerteilung';
     return s;
@@ -154,7 +153,7 @@
           '<input type="number" min="0" step="' + f.step + '" inputmode="decimal" data-broker="' + key + '" data-field="' + f.field + '"></label>';
       }).join('');
       return '<div class="broker-card" data-broker-card="' + key + '">' +
-        '<div class="broker-head"><strong>' + esc(b.name) + '</strong><span class="pill pill-small">' + esc(b.status) + '</span></div>' +
+        '<div class="broker-head"><strong>' + esc(b.name) + '</strong><span class="pill pill-small">' + esc(b.status) + ' · Stand ' + esc(data.stand) + '</span></div>' +
         '<div class="broker-grid">' + inputs + '</div>' +
         '<p class="broker-notes">' + esc(b.notes) + '</p>' +
         '<p class="broker-notes"><strong>Produkt:</strong> ' + esc(b.productNote) + '</p>' +
@@ -343,9 +342,17 @@
       immediateUpdate({ skipActive: false });
     });
 
-    // Beim Drucken alle zugeklappten Bereiche öffnen
+    // Beim Drucken alle zugeklappten Bereiche öffnen, danach wieder schließen
+    var printOpened = [];
     window.addEventListener('beforeprint', function () {
-      document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+      printOpened = [];
+      document.querySelectorAll('details').forEach(function (d) {
+        if (!d.open) { d.open = true; printOpened.push(d); }
+      });
+    });
+    window.addEventListener('afterprint', function () {
+      printOpened.forEach(function (d) { d.open = false; });
+      printOpened = [];
     });
   }
 
@@ -356,6 +363,13 @@
     state.preset = 'besteVerteilung';
     var errors = calc.validateRaw(state);
     renderValidation(errors);
+    if (errors.length) {
+      lastAnalysis = null;
+      $('blockedMessage').hidden = false;
+      $('blockedMessage').innerHTML = '<h2>Keine Ergebnisse</h2><p>Bitte die Hinweise zur Eingabe oben prüfen.</p>';
+      $('resultsBody').hidden = true;
+      return;
+    }
     var analysis = calc.analyze(state);
     lastAnalysis = analysis;
     state = analysis.state;
@@ -423,7 +437,7 @@
     }
     var zulText = fmtEur(fy.zulagen) + ' Zulage/Jahr';
     if (fy.bonus > 0) zulText += ' + ' + fmtEur(fy.bonus) + ' Berufseinsteigerbonus (einmalig)';
-    var whySentence = zulText + '; höchstes Netto-Endvermögen aller geprüften Varianten im Budget (Konstellation, Beiträge, Kinderzuordnung, Broker); Broker: ' +
+    var whySentence = zulText + '; höchstes Netto-Endvermögen (AVD + ETF-Rest) aller geprüften Varianten im Budget (Konstellation, Beiträge, Kinderzuordnung, Broker); Broker: ' +
       brokerName(v.broker) + (state.useEtf210 ? ' mit ETF210 (0,05 % TER)' : '') + ', Total Cost ' + fmtEur(r.totalCost) + '.';
     return { depot: depotSentence, why: whySentence, rest: rest };
   }
@@ -500,7 +514,7 @@
       '<span class="rec-tag">Empfehlung</span>' +
       '<p class="rec-meta">' + esc(metaLine) + '</p>' +
       '</div>' +
-      '<p class="rec-sentence">' + esc(sentences.depot) + '</p>' +
+      '<p class="rec-sentence" aria-live="polite">' + esc(sentences.depot) + '</p>' +
       '<p class="rec-sentence rec-why">' + esc(sentences.why) + '</p>' +
       '<p class="child-assign"><strong>Kinderzuordnung:</strong> ' + esc(childAssignText) + '</p>' +
       '<div class="table-wrap"><table class="data-table depot-table">' +
@@ -514,7 +528,7 @@
       '<span><strong>Netto-Endvermögen:</strong> ' + fmtEur(r.netWealth) + '</span>' +
       '<span><strong>Startkapital gesamt:</strong> ' + fmtEur(r.endCapital) + '</span>' +
       '<span><strong>Zulagen 1. Jahr:</strong> ' + fmtEur(fy.zulagen) + (fy.bonus > 0 ? ' + ' + fmtEur(fy.bonus) + ' Bonus' : '') + '</span>' +
-      '<span><strong>Rest ETF/Monat:</strong> ' + fmtEurFlex(sentences.rest) + '</span>' +
+      '<span><strong>Rest ETF/Monat:</strong> ' + fmtEurFlex(sentences.rest) + ' (Endwert ' + fmtEur(r.etfRestNet) + ')</span>' +
       '</div>';
     $('recommendation').innerHTML = html;
   }
@@ -534,7 +548,7 @@
     var html = [
       kpiCard('Netto-Endvermögen', fmtEur(r.netWealth), [
         'Real (Kaufkraft nach ' + r.years + ' J.): ' + fmtEur(r.realNetWealth),
-        'Auszahlungen netto ' + fmtEur(r.payoutNet) + ' + Restkapital ' + fmtEur(r.terminalCapital) + ' + Steuererstattungstopf ' + fmtEur(r.refundPotAfterTax)
+        'AVD netto ' + fmtEur(r.payoutNet + r.terminalNet + r.refundPotAfterTax) + ' + ETF-Rest netto ' + fmtEur(r.etfRestNet)
       ], 'kpi-primary'),
       kpiCard('Zulagen gesamt', fmtEur(r.subsidiesTotal), [
         'Grund ' + fmtEur(r.grundTotal) + ', Kinder ' + fmtEur(r.kinderTotal) + ', Bonus ' + fmtEur(r.bonusTotal),
@@ -632,7 +646,7 @@
       var kidsTitle = 'Zugeordnet A/B: ' + assigned.A + '/' + assigned.B +
         '; 1. Jahr Kindergeld-berechtigt: A ' + r.firstYear.kidsEligibleA + ', B ' + r.firstYear.kidsEligibleB +
         '; gezahlt 1. Jahr: A ' + fmtEur(r.firstYear.kinderA) + ', B ' + fmtEur(r.firstYear.kinderB);
-      return '<tr class="' + cls.join(' ') + '" data-key="' + esc(row.key) + '">' +
+      return '<tr class="' + cls.join(' ') + '"' + (row.isActive ? ' aria-current="true"' : '') + ' data-key="' + esc(row.key) + '">' +
         '<td class="num">' + rankCell + '</td>' +
         '<td>' + esc(CONSTELLATION_SHORT[v.constellation] || v.constellation) + '</td>' +
         '<td class="num">' + fmtEurFlex(v.cA) + ' / ' + fmtEurFlex(v.cB) + '</td>' +
@@ -641,6 +655,8 @@
         '<td class="num" title="1. Jahr: ' + esc(fmtEur(r.firstYear.zulagen)) + ' Zulagen' + (r.firstYear.bonus > 0 ? ' + ' + esc(fmtEur(r.firstYear.bonus)) + ' Bonus' : '') + '">' + fmtEur(r.subsidiesTotal) + '</td>' +
         '<td class="num" title="Steuererstattung gesamt inkl. Soli/KiSt">' + fmtEur(r.taxBenefitTotal) + '</td>' +
         '<td class="num">' + fmtEur(r.endCapital) + '</td>' +
+        '<td class="num">' + fmtEur(r.endCapitalA) + '</td>' +
+        '<td class="num">' + fmtEur(r.endCapitalB) + '</td>' +
         '<td class="num">' + fmtEur(r.totalCost) + '</td>' +
         '<td class="num"><strong>' + fmtEur(r.netWealth) + '</strong></td>' +
         '</tr>';
@@ -653,6 +669,7 @@
       '<thead><tr>' +
       '<th class="num">Rang</th><th>Konstellation</th><th class="num">Beiträge A / B (€/Jahr)</th><th class="num">Kinder A / B</th>' +
       '<th>Broker</th><th class="num">Zulagen</th><th class="num">Steuer</th><th class="num">Startkapital</th>' +
+      '<th class="num">Depotwert A</th><th class="num">Depotwert B</th>' +
       '<th class="num">Total Cost</th><th class="num">Netto-Endvermögen</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table>' + footer;
     var toggle = $('toggleAllRows');
@@ -675,10 +692,10 @@
     if (leib) {
       info += '<span><strong>Jahresrente:</strong> ' + fmtPct(state.leibrenteRate) + ' des jeweiligen Startkapitals, bis Alter ' + state.leibrenteUntilAge + ' oder Kapitalverbrauch</span>';
     } else {
-      info += '<span><strong>Jahresbeträge:</strong> Annuität je Vertrag bei Nettorendite, jährlich neu berechnet, bis Alter 85</span>';
+      info += '<span><strong>Jahresbeträge:</strong> jährliche Auszahlung je Vertrag bei Nettorendite, jährlich neu berechnet, bis Alter 85</span>';
     }
     info += '<span><strong>Sonstiges zvE im Ruhestand:</strong> A ' + fmtEur(r.otherTaxableA) + ', B ' + fmtEur(r.otherTaxableB) + ' (' + fmtPct(state.retirementOtherFactor) + ' des bisherigen zvE)</span>';
-    info += '<span><strong>Restkapital am Ende:</strong> A ' + fmtEur(r.terminalCapitalA) + ', B ' + fmtEur(r.terminalCapitalB) + '</span>';
+    info += '<span><strong>Restkapital am Ende:</strong> A ' + fmtEur(r.terminalCapitalA) + ', B ' + fmtEur(r.terminalCapitalB) + ' (Steuer ' + fmtEur(r.terminalTax) + ', netto ' + fmtEur(r.terminalNet) + ')</span>';
     info += '<span class="muted">Haushaltssteuer je Jahr mit Splitting und 102 € Werbungskostenpauschbetrag einmal, wenn Auszahlungen anfallen; Steuerklassen ohne Einfluss.</span>';
     $('payoutInfo').innerHTML = info;
 
@@ -753,7 +770,8 @@
       ['Steuererstattung gesamt (inkl. Soli/KiSt)', fmtEur(r.taxBenefitTotal) + ' (davon ESt ' + fmtEur(r.refundEstTotal) + ')'],
       ['Steuererstattungstopf bis beidseitigem Rentenbeginn (' + r.years + ' J.)', fmtEur(r.refundPotAtRetirement) + ' (Gewinnsteuer ' + fmtEur(r.refundGainsTax) + ', netto ' + fmtEur(r.refundPotAfterTax) + ')'],
       ['Auszahlungen brutto / Steuern / netto', fmtEur(r.payoutGross) + ' / ' + fmtEur(r.payoutTax) + ' / ' + fmtEur(r.payoutNet)],
-      ['Restkapital am Ende (A / B)', fmtEur(r.terminalCapitalA) + ' / ' + fmtEur(r.terminalCapitalB) + ' (gesamt ' + fmtEur(r.terminalCapital) + ')'],
+      ['Restkapital am Ende (A / B)', fmtEur(r.terminalCapitalA) + ' / ' + fmtEur(r.terminalCapitalB) + ' (gesamt ' + fmtEur(r.terminalCapital) + ', Steuer ' + fmtEur(r.terminalTax) + ', netto ' + fmtEur(r.terminalNet) + ')'],
+      ['ETF-Rest außerhalb AVD (Beiträge / Wert / Steuern / netto)', fmtEur(r.etfRestContributions) + ' / ' + fmtEur(r.etfRestValue) + ' / ' + fmtEur(r.etfRestTax) + ' / ' + fmtEur(r.etfRestNet)],
       ['AVD-Startkapital (A / B)', fmtEur(r.endCapitalA) + ' / ' + fmtEur(r.endCapitalB) + ' (gesamt ' + fmtEur(r.endCapital) + ')'],
       ['AVD-Startkapital ohne Kosten', fmtEur(r.endCapitalNoCosts) + ' (Kostenwirkung ' + fmtEur(r.costEffect) + ')'],
       ['Kosten Ansparphase (Depot / Produkt / Order)', fmtEur(r.costs.accum.depot) + ' / ' + fmtEur(r.costs.accum.product) + ' / ' + fmtEur(r.costs.accum.order) + ' = ' + fmtEur(r.costs.accumulation)],

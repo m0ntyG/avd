@@ -88,10 +88,10 @@
     var pvRate = (o.sachsen ? vp.pvSachsenRate : vp.pvRate) + (o.kinderlos ? vp.pvKinderlosRate : 0);
     var pv = pvRate * Math.min(B, vp.pvBbg);
     var av = vp.avRate * Math.min(B, vp.avBbg);
-    // AV nur ansetzen, wenn KV + PV + AV die Grenze (1.900 €) nicht überschreiten
-    var avIncluded = (kv + pv + av) <= vp.avLimit + 1e-9;
-    var sum = rv + kv + pv + (avIncluded ? av : 0);
-    return { rv: rv, kv: kv, pv: pv, av: av, avIncluded: avIncluded, sum: sum };
+    // AV nur anteilig ansetzen, soweit KV + PV + AV die Grenze (1.900 €) nicht übersteigen
+    var avIncludedAmount = Math.min(av, Math.max(0, vp.avLimit - (kv + pv)));
+    var sum = rv + kv + pv + avIncludedAmount;
+    return { rv: rv, kv: kv, pv: pv, av: av, avIncludedAmount: avIncludedAmount, avIncluded: avIncludedAmount > 0, sum: sum };
   }
 
   function zvEFromBrutto(brutto, opts, data) {
@@ -101,17 +101,23 @@
     return Math.max(0, B - d.tax.werbungskosten - d.tax.sonderausgaben - vp.sum);
   }
 
+  function hasChildrenBornBy(children, year) {
+    if (!Array.isArray(children)) return Number(children) > 0;
+    for (var i = 0; i < children.length; i++) {
+      var bd = parseDateParts(children[i] && children[i].birthDate);
+      if (bd && bd.y <= year) return true;
+    }
+    return false;
+  }
+
   function householdZvE(state, data) {
     var d = ensureData(data);
     var s = state || {};
-    var nKids;
-    if (Array.isArray(s.children)) nKids = s.children.length;
-    else if (typeof s.children === 'number') nKids = s.children;
-    else nKids = d.defaults.children.length;
+    var children = Array.isArray(s.children) ? s.children : (typeof s.children === 'number' ? s.children : d.defaults.children);
     var opts = {
       zusatzbeitrag: num(s.zusatzbeitrag, d.defaults.zusatzbeitrag),
       sachsen: !!s.sachsen,
-      kinderlos: nKids === 0
+      kinderlos: !hasChildrenBornBy(children, d.firstYear)
     };
     var zvEA = zvEFromBrutto(s.bruttoA, opts, d);
     var zvEB = zvEFromBrutto(s.bruttoB, opts, d);
@@ -161,31 +167,37 @@
 
   // ---------- Zulagen ----------
 
-  function grundzulageDirect(C) {
+  function grundzulageDirect(C, data) {
+    var ded = ensureData(data).deduction;
     var c = Math.max(0, num(C, 0));
-    if (c < 120) return 0;
-    return 0.5 * Math.min(c, 360) + 0.25 * Math.max(0, Math.min(c, 1800) - 360);
+    if (c < ded.minContribution) return 0;
+    var raw = ded.directMatchRate * Math.min(c, ded.directMatchThreshold) +
+      ded.directMatchRateAbove * Math.max(0, Math.min(c, ded.maxContribution) - ded.directMatchThreshold);
+    return Math.min(ded.directBaseZulage, raw);
   }
 
-  function grundzulageIndirect(Cdirect, Cindirect) {
+  function grundzulageIndirect(Cdirect, Cindirect, data) {
+    var ded = ensureData(data).deduction;
     var ci = Math.max(0, num(Cindirect, 0));
-    if (ci < 120) return 0;
-    return Math.min(175, grundzulageDirect(Cdirect));
+    if (ci < ded.indirectMaxContribution) return 0;
+    return Math.min(ded.indirectBaseZulage, grundzulageDirect(Cdirect, data));
   }
 
-  function kinderzulageDirect(C, nChildren) {
+  function kinderzulageDirect(C, nChildren, data) {
+    var ded = ensureData(data).deduction;
     var c = Math.max(0, num(C, 0));
     var n = Math.max(0, Math.round(num(nChildren, 0)));
-    if (c < 120) return 0;
-    return n * Math.min(300, c);
+    if (c < ded.minContribution) return 0;
+    return n * Math.min(ded.childZulage, c);
   }
 
-  function kinderzulageIndirect(Cdirect, Cindirect, nChildren) {
+  function kinderzulageIndirect(Cdirect, Cindirect, nChildren, data) {
+    var ded = ensureData(data).deduction;
     var cd = Math.max(0, num(Cdirect, 0));
     var ci = Math.max(0, num(Cindirect, 0));
     var n = Math.max(0, Math.round(num(nChildren, 0)));
-    if (ci < 120 || cd < 120) return 0;
-    return n * Math.min(300, cd);
+    if (ci < ded.indirectMaxContribution || cd < ded.minContribution) return 0;
+    return n * Math.min(ded.childZulage, cd);
   }
 
   function roleForPerson(constellation, person) {
@@ -199,7 +211,9 @@
 
   /* Erwartet effektive Beiträge (direkt <= 1800, mittelbar 0/120), Kinder mit Geburtsdatum/Status,
    * assignments je Kind 'A'|'B' und Kalenderjahr. Bonus nur, wenn isFirstYear true. */
-  function computeZulagen(input) {
+  function computeZulagen(input, data) {
+    var d = ensureData(data);
+    var ded = d.deduction;
     var v = input || {};
     var constellation = v.constellation;
     var roleA = roleForPerson(constellation, 'A');
@@ -211,19 +225,19 @@
     var assignments = Array.isArray(v.assignments)
       ? v.assignments
       : children.map(function (c) { return c && c.assign === 'B' ? 'B' : 'A'; });
-    var year = v.year !== undefined && v.year !== null ? Math.round(num(v.year, DEFAULT_DATA.firstYear)) : DEFAULT_DATA.firstYear;
+    var year = v.year !== undefined && v.year !== null ? Math.round(num(v.year, d.firstYear)) : d.firstYear;
     var isFirstYear = v.isFirstYear !== false;
 
-    var gA = roleA === 'direct' ? grundzulageDirect(cA) : (roleA === 'indirect' ? grundzulageIndirect(cB, cA) : 0);
-    var gB = roleB === 'direct' ? grundzulageDirect(cB) : (roleB === 'indirect' ? grundzulageIndirect(cA, cB) : 0);
+    var gA = roleA === 'direct' ? grundzulageDirect(cA, d) : (roleA === 'indirect' ? grundzulageIndirect(cB, cA, d) : 0);
+    var gB = roleB === 'direct' ? grundzulageDirect(cB, d) : (roleB === 'indirect' ? grundzulageIndirect(cA, cB, d) : 0);
 
     function childAmountFor(person) {
       var role = person === 'A' ? roleA : roleB;
       var own = person === 'A' ? cA : cB;
-      if (role === 'direct') return own >= 120 ? Math.min(300, own) : 0;
+      if (role === 'direct') return kinderzulageDirect(own, 1, d);
       if (role === 'indirect') {
         var directC = person === 'A' ? cB : cA;
-        return (own >= 120 && directC >= 120) ? Math.min(300, directC) : 0;
+        return kinderzulageIndirect(directC, own, 1, d);
       }
       return 0;
     }
@@ -234,7 +248,7 @@
       var ch = children[i] || {};
       var assign = assignments[i] === 'B' ? 'B' : 'A';
       if (assign === 'A') kidsAssignedA++; else kidsAssignedB++;
-      if (!isChildEligible(ch, year)) continue;
+      if (!isChildEligible(ch, year, d)) continue;
       if (assign === 'A') {
         kidsEligibleA++;
         if (amtA > 0) { kA += amtA; paidKidsA++; }
@@ -246,8 +260,8 @@
 
     var bonusA = 0, bonusB = 0;
     if (isFirstYear) {
-      if (roleA === 'direct' && ageA < 25 && cA >= 120) bonusA = 200;
-      if (roleB === 'direct' && ageB < 25 && cB >= 120) bonusB = 200;
+      if (roleA === 'direct' && ageA < ded.entryBonusAge && cA >= ded.minContribution) bonusA = ded.entryBonus;
+      if (roleB === 'direct' && ageB < ded.entryBonusAge && cB >= ded.minContribution) bonusB = ded.entryBonus;
     }
 
     var zA = gA + kA, zB = gB + kB;
@@ -264,20 +278,23 @@
   }
 
   /* § 10a Sonderausgabenabzug (ohne Berufseinsteigerbonus). */
-  function sonderausgabenabzug(v, zul) {
+  function sonderausgabenabzug(v, zul, data) {
+    var ded = ensureData(data).deduction;
     var constellation = v.constellation;
-    var cA = clamp(num(v.cA, 0), 0, 1800);
-    var cB = clamp(num(v.cB, 0), 0, 1800);
+    var rawA = clamp(num(v.cA, 0), 0, ded.maxContribution);
+    var rawB = clamp(num(v.cB, 0), 0, ded.maxContribution);
+    var cA = rawA >= ded.minContribution ? rawA : 0;
+    var cB = rawB >= ded.minContribution ? rawB : 0;
     var z = num(zul && zul.zTotal, 0);
     if (constellation === 'bothDirect') return (cA + zul.zA) + (cB + zul.zB);
     if (constellation === 'A_direct_B_indirect') {
-      var ownA = Math.min(cA, 1800);
-      var room = Math.min(cB, 1920 - ownA);
+      var ownA = Math.min(cA, ded.maxContribution);
+      var room = Math.min(cB, ded.maxContribution + ded.indirectRoomExtra - ownA);
       return ownA + room + z;
     }
     if (constellation === 'B_direct_A_indirect') {
-      var ownB = Math.min(cB, 1800);
-      var roomB = Math.min(cA, 1920 - ownB);
+      var ownB = Math.min(cB, ded.maxContribution);
+      var roomB = Math.min(cA, ded.maxContribution + ded.indirectRoomExtra - ownB);
       return ownB + roomB + z;
     }
     if (constellation === 'A_direct_only') return cA + z;
@@ -394,7 +411,7 @@
     if (!Array.isArray(raw)) return defChildren.map(copyChild);
     return raw.slice(0, 6).map(function (c) {
       c = c || {};
-      var birthDate = (typeof c.birthDate === 'string' && parseDateParts(c.birthDate)) ? c.birthDate.trim() : '2020-06-15';
+      var birthDate = (typeof c.birthDate === 'string' && parseDateParts(c.birthDate)) ? c.birthDate.trim() : '';
       var status = CHILD_STATUS_KEYS.indexOf(c.status) >= 0 ? c.status : 'standard';
       var assign = c.assign === 'B' ? 'B' : 'A';
       return { birthDate: birthDate, status: status, assign: assign };
@@ -404,6 +421,7 @@
   function normalizeState(partial, data) {
     var d = ensureData(data);
     var def = d.defaults;
+    var ded = d.deduction;
     var src = partial || {};
     var s = {};
 
@@ -467,17 +485,38 @@
     s.constellation = CONSTELLATIONS.indexOf(src.constellation) >= 0 ? src.constellation : def.constellation;
     if (feasible.length && feasible.indexOf(s.constellation) < 0) s.constellation = feasible[0];
 
-    s.cA = clamp(num(src.cA, def.cA), 0, 1800);
-    s.cB = clamp(num(src.cB, def.cB), 0, 1800);
+    s.cA = clamp(num(src.cA, def.cA), 0, ded.maxContribution);
+    s.cB = clamp(num(src.cB, def.cB), 0, ded.maxContribution);
     s.preset = PRESET_KEYS.indexOf(src.preset) >= 0 || src.preset === 'manual' ? src.preset : def.preset;
     return s;
   }
 
   function validateRaw(partial, data) {
+    var d = ensureData(data);
+    var ded = d.deduction;
     var src = partial || {};
     var errors = [];
     var n = function (k) { return num(src[k], NaN); };
     var finite = function (v) { return Number.isFinite(v); };
+
+    // Pflicht-Zahlenfelder: leere/ungültige Eingaben nicht still auf Defaults abbilden
+    [
+      ['ageA', 'Alter A'], ['ageB', 'Alter B'],
+      ['retirementAgeA', 'Renteneintrittsalter A'], ['retirementAgeB', 'Renteneintrittsalter B'],
+      ['bruttoA', 'Bruttoeinkommen A'], ['bruttoB', 'Bruttoeinkommen B'],
+      ['savingsRate', 'Sparrate'], ['zusatzbeitrag', 'Zusatzbeitrag KV'],
+      ['dynamic', 'Dynamik'], ['returnRate', 'Rendite'], ['inflation', 'Inflation'],
+      ['retirementOtherFactor', 'Ruhestands-Einkommensfaktor'],
+      ['leibrenteRate', 'Leibrentenrate'], ['leibrenteUntilAge', 'Leibrente bis Alter'],
+      ['cA', 'Beitrag A'], ['cB', 'Beitrag B']
+    ].forEach(function (pair) {
+      var k = pair[0];
+      if (src[k] !== undefined && !Number.isFinite(Number(src[k]))) {
+        errors.push(pair[1] + ' muss eine gültige Zahl sein.');
+      } else if (src[k] === '') {
+        errors.push(pair[1] + ' muss eine gültige Zahl sein.');
+      }
+    });
 
     if (STATUS_KEYS.indexOf(src.statusA) < 0) errors.push('Status A ist ungültig.');
     if (STATUS_KEYS.indexOf(src.statusB) < 0) errors.push('Status B ist ungültig.');
@@ -516,8 +555,8 @@
       var maxRet = Math.max(finite(n('retirementAgeA')) ? n('retirementAgeA') : 0, finite(n('retirementAgeB')) ? n('retirementAgeB') : 0);
       if (n('leibrenteUntilAge') > 110 || n('leibrenteUntilAge') <= maxRet) errors.push('Leibrente bis Alter muss über beiden Renteneintrittsaltern und höchstens 110 liegen.');
     }
-    if (finite(n('cA')) && (n('cA') < 0 || n('cA') > 1800)) errors.push('Beitrag A muss zwischen 0 € und 1.800 € liegen.');
-    if (finite(n('cB')) && (n('cB') < 0 || n('cB') > 1800)) errors.push('Beitrag B muss zwischen 0 € und 1.800 € liegen.');
+    if (finite(n('cA')) && (n('cA') < 0 || n('cA') > ded.maxContribution)) errors.push('Beitrag A muss zwischen 0 € und ' + ded.maxContribution + ' € liegen.');
+    if (finite(n('cB')) && (n('cB') < 0 || n('cB') > ded.maxContribution)) errors.push('Beitrag B muss zwischen 0 € und ' + ded.maxContribution + ' € liegen.');
     if (src.useEtf210 === true || src.useEtf210 === 'true' || src.useEtf210 === '1') {
       if (src.selectedBroker === 'finanzenInvest') errors.push('Finanzen invest ist im ETF210-Modus nicht verfügbar (nur Trade Republic/Scalable-Selbstentscheider).');
     }
@@ -532,7 +571,9 @@
     return errors;
   }
 
-  function normalizeVariant(variant, state) {
+  function normalizeVariant(variant, state, data) {
+    var d = ensureData(data);
+    var ded = d.deduction;
     var v = variant || {};
     var s = state || {};
     var children = Array.isArray(s.children) ? s.children : [];
@@ -542,10 +583,15 @@
     var roleA = roleForPerson(constellation, 'A');
     var roleB = roleForPerson(constellation, 'B');
 
-    var cA = clamp(num(v.cA, 0), 0, 1800);
-    var cB = clamp(num(v.cB, 0), 0, 1800);
-    if (roleA === 'none') cA = 0; else if (roleA === 'indirect') cA = cA >= 120 ? 120 : 0;
-    if (roleB === 'none') cB = 0; else if (roleB === 'indirect') cB = cB >= 120 ? 120 : 0;
+    var cA = clamp(num(v.cA, 0), 0, ded.maxContribution);
+    var cB = clamp(num(v.cB, 0), 0, ded.maxContribution);
+    // Nur geförderte Beiträge: 0 oder mindestens 120 € (mittelbar genau 120 €)
+    if (roleA === 'none') cA = 0;
+    else if (roleA === 'indirect') cA = cA >= ded.indirectMaxContribution ? ded.indirectMaxContribution : 0;
+    else if (cA > 0 && cA < ded.minContribution) cA = 0;
+    if (roleB === 'none') cB = 0;
+    else if (roleB === 'indirect') cB = cB >= ded.indirectMaxContribution ? ded.indirectMaxContribution : 0;
+    else if (cB > 0 && cB < ded.minContribution) cB = 0;
 
     var assignments = children.map(function (ch, i) {
       var a;
@@ -573,16 +619,17 @@
 
   // ---------- Simulation (zwei Depots, eigene Horizonte) ----------
 
-  function directContribForYear(initial, growth) {
+  function directContribForYear(initial, growth, maxContribution) {
     if (initial <= 0) return 0;
-    return Math.min(1800, initial * growth);
+    return Math.min(maxContribution, initial * growth);
   }
 
   function simulateVariant(stateInput, variantInput, options) {
     var opts = options || {};
     var d = ensureData(opts.data);
+    var ded = d.deduction;
     var state = normalizeState(stateInput, d);
-    var v = normalizeVariant(variantInput, state);
+    var v = normalizeVariant(variantInput, state, d);
     var originBroker = state.brokers[v.broker] || d.brokers[v.broker];
     var zeroCosts = !!opts.zeroCosts;
     var costBroker = zeroCosts ? { depotFee: 0, ter: 0, refundPct: 0, refundUntilYear: 0, orderFeeYear: 0 } : originBroker;
@@ -597,8 +644,15 @@
     var contractA = roleA !== 'none';
     var contractB = roleB !== 'none';
 
-    var zvEA = zvEFromBrutto(state.bruttoA, { zusatzbeitrag: state.zusatzbeitrag, sachsen: state.sachsen, kinderlos: state.children.length === 0 }, d);
-    var zvEB = zvEFromBrutto(state.bruttoB, { zusatzbeitrag: state.zusatzbeitrag, sachsen: state.sachsen, kinderlos: state.children.length === 0 }, d);
+    var children = state.children;
+    function zvEOpts(kinderlos) {
+      return { zusatzbeitrag: state.zusatzbeitrag, sachsen: state.sachsen, kinderlos: kinderlos };
+    }
+    var zvEA = zvEFromBrutto(state.bruttoA, zvEOpts(!hasChildrenBornBy(children, d.firstYear)), d);
+    var zvEB = zvEFromBrutto(state.bruttoB, zvEOpts(!hasChildrenBornBy(children, d.firstYear)), d);
+    var anyChildEver = hasChildrenBornBy(children, 9999);
+    var zvEARetire = zvEFromBrutto(state.bruttoA, zvEOpts(!anyChildEver), d);
+    var zvEBRetire = zvEFromBrutto(state.bruttoB, zvEOpts(!anyChildEver), d);
     var factor = state.retirementOtherFactor / 100;
     var splitting = true;
     var kistPct = state.kirchensteuer;
@@ -630,18 +684,18 @@
       var yearT = d.firstYear + t;
       var growth = Math.pow(1 + g, t);
       var cA_t = 0, cB_t = 0;
-      if (roleA === 'direct' && t < nA) cA_t = directContribForYear(v.cA, growth);
+      if (roleA === 'direct' && t < nA) cA_t = directContribForYear(v.cA, growth, ded.maxContribution);
       else if (roleA === 'indirect' && t < nA) cA_t = v.cA;
-      if (roleB === 'direct' && t < nB) cB_t = directContribForYear(v.cB, growth);
+      if (roleB === 'direct' && t < nB) cB_t = directContribForYear(v.cB, growth, ded.maxContribution);
       else if (roleB === 'indirect' && t < nB) cB_t = v.cB;
 
       var zul = computeZulagen({
         constellation: v.constellation, cA: cA_t, cB: cB_t,
         ageA: state.ageA, ageB: state.ageB,
-        children: state.children, assignments: v.assignments,
+        children: children, assignments: v.assignments,
         year: yearT, isFirstYear: t === 0
-      });
-      var D_t = sonderausgabenabzug({ constellation: v.constellation, cA: cA_t, cB: cB_t }, zul);
+      }, d);
+      var D_t = sonderausgabenabzug({ constellation: v.constellation, cA: cA_t, cB: cB_t }, zul, d);
 
       contribA[t] = cA_t; contribB[t] = cB_t;
       zulA[t] = zul.gA + zul.kA; zulB[t] = zul.gB + zul.kB;
@@ -809,15 +863,14 @@
 
     // Haushaltssteuer je Kalenderjahr (Splitting, Übergangsjahre)
     var payouts = [];
-    var payTaxByYear = new Array(Tsim).fill(0);
     var refundPot = 0, totalRefund = 0, totalRefundEst = 0;
     var payoutGrossTotal = 0, payoutTaxTotal = 0, payoutNetTotal = 0;
 
     for (var tt = 0; tt < Tsim; tt++) {
       var year = d.firstYear + tt;
       var grossPayout = (payoutGrossA[tt] || 0) + (payoutGrossB[tt] || 0);
-      var baseA = tt < nA ? zvEA : zvEA * factor;
-      var baseB = tt < nB ? zvEB : zvEB * factor;
+      var baseA = tt < nA ? zvEFromBrutto(state.bruttoA, zvEOpts(!hasChildrenBornBy(children, year)), d) : zvEARetire * factor;
+      var baseB = tt < nB ? zvEFromBrutto(state.bruttoB, zvEOpts(!hasChildrenBornBy(children, year)), d) : zvEBRetire * factor;
       var baseExcl = baseA + baseB;
       var taxablePayout = grossPayout > 0 ? Math.max(0, grossPayout - d.tax.wkPauschbetragPayout) : 0;
       var baseIncl = baseExcl + taxablePayout;
@@ -825,9 +878,7 @@
       var Zt = tt < T ? Zarr[tt] : 0;
 
       var taxRes = annualAvdTax({ zvE: baseIncl, D: Dt, Z: Zt, splitting: splitting, kirchensteuer: kistPct }, d);
-      var exclTax = totalTaxOnZvE(baseExcl, splitting, kistPct, d).total;
-      var pTax = grossPayout > 0 ? Math.max(0, taxRes.taxWithout - exclTax) : 0;
-      payTaxByYear[tt] = pTax;
+      var pTax = payoutTax({ baseExcl: baseExcl, payoutGross: grossPayout, splitting: splitting, kirchensteuer: kistPct }, d);
 
       if (tt === 0) {
         firstYear.tax = taxRes;
@@ -860,15 +911,34 @@
     }
 
     var terminalCapital = terminalA + terminalB;
+    var terminalTax = 0;
+    if (terminalCapital > 1e-9) {
+      var terminalBase = zvEARetire * factor + zvEBRetire * factor;
+      terminalTax = payoutTax({ baseExcl: terminalBase, payoutGross: terminalCapital, splitting: splitting, kirchensteuer: kistPct }, d);
+    }
+    var terminalNet = terminalCapital - terminalTax;
+
     var gains = Math.max(0, refundPot - totalRefund);
     var refundGainsTax = gains * d.tax.capitalGainsTax;
     var refundPotAfterTax = refundPot - refundGainsTax;
+
+    // ETF-Rest: nicht ins AVD fließender Teil der Sparrate wächst außerhalb des AVD bis zum Rentenbeginn;
+    // Gewinne werden am Ende mit Abgeltungsteuer (inkl. 30 % Teilfreistellung) besteuert.
+    var etfRestValue = 0, etfRestContributions = 0;
+    for (var te = 0; te < T; te++) {
+      var etfYear = Math.max(0, state.savingsRate * 12 - (contribA[te] + contribB[te]));
+      etfRestValue = etfRestValue * (1 + gross) + etfYear;
+      etfRestContributions += etfYear;
+    }
+    var etfRestGains = Math.max(0, etfRestValue - etfRestContributions);
+    var etfRestTax = etfRestGains * d.tax.capitalGainsTax;
+    var etfRestNet = etfRestValue - etfRestTax;
 
     var costAccum = costs.accum.depot + costs.accum.product + costs.accum.order;
     var costPayout = costs.payout.depot + costs.payout.product + costs.payout.order;
     var totalCost = costAccum + costPayout;
     var costQuote = totalOwn > 0 ? totalCost / totalOwn * 100 : 0;
-    var netWealth = payoutNetTotal + terminalCapital + refundPotAfterTax;
+    var netWealth = payoutNetTotal + terminalNet + refundPotAfterTax + etfRestNet;
     var realNetWealth = netWealth / Math.pow(1 + state.inflation / 100, T);
 
     var snapshots = [{ year: d.firstYear - 1, capital: 0, capitalNoCosts: 0 }];
@@ -891,10 +961,10 @@
       zvEA: zvEA,
       zvEB: zvEB,
       zvE: zvEA + zvEB,
-      retirementOtherA: zvEA * factor,
-      retirementOtherB: zvEB * factor,
-      otherTaxableA: zvEA * factor,
-      otherTaxableB: zvEB * factor,
+      retirementOtherA: zvEARetire * factor,
+      retirementOtherB: zvEBRetire * factor,
+      otherTaxableA: zvEARetire * factor,
+      otherTaxableB: zvEBRetire * factor,
       zulagenTotal: zulagenTotal,
       grundTotal: grundTotal,
       kinderTotal: kinderTotal,
@@ -927,6 +997,12 @@
       terminalCapitalA: terminalA,
       terminalCapitalB: terminalB,
       terminalCapital: terminalCapital,
+      terminalTax: terminalTax,
+      terminalNet: terminalNet,
+      etfRestContributions: etfRestContributions,
+      etfRestValue: etfRestValue,
+      etfRestTax: etfRestTax,
+      etfRestNet: etfRestNet,
       netWealth: netWealth,
       realNetWealth: realNetWealth,
       costs: {
@@ -966,13 +1042,15 @@
 
   // ---------- Optimierer & Presets ----------
 
-  function candidateContributions(budget) {
+  function candidateContributions(budget, data) {
+    var ded = ensureData(data).deduction;
     var b = Math.max(0, num(budget, 0));
-    var cap = Math.min(1800, b);
-    var base = [0, 120, 300, 360, 1800];
+    var cap = Math.min(ded.maxContribution, b);
+    var base = [0, ded.minContribution, ded.childZulage, ded.directMatchThreshold, ded.maxContribution];
     var set = {};
     function add(x) {
       if (!Number.isFinite(x) || x < -1e-9 || x > cap + 1e-9) return;
+      if (x > 1e-9 && x < ded.minContribution) return; // unter Mindestbeitrag nicht förderfähig
       var val = round2(Math.max(0, Math.min(cap, x)));
       set[val] = true;
     }
@@ -983,8 +1061,7 @@
   }
 
   /* Zuordnungsmuster für Optimierer: Einzel-Direkt alle zum Direktberechtigten;
-   * sonst volle 2^n-Enumeration bis n<=3, ab n>=4 die Extremfälle alle A / alle B
-   * (deckt Z-Maximum ab: beide direkt gleich, einer <300, indirekte Konstellationen). */
+   * sonst volle 2^n-Enumeration bis n<=6 (maximal 6 Kinder laut Eingabe). */
   function assignmentPatterns(state, constellation) {
     var children = Array.isArray(state.children) ? state.children : [];
     var n = children.length;
@@ -993,19 +1070,13 @@
     if (roleA === 'direct' && roleB === 'none') return [children.map(function () { return 'A'; })];
     if (roleB === 'direct' && roleA === 'none') return [children.map(function () { return 'B'; })];
     if (n === 0) return [[]];
-    if (n <= 3) {
-      var pats = [];
-      for (var mask = 0; mask < (1 << n); mask++) {
-        var arr = [];
-        for (var i = 0; i < n; i++) arr.push((mask & (1 << i)) ? 'B' : 'A');
-        pats.push(arr);
-      }
-      return pats;
+    var pats = [];
+    for (var mask = 0; mask < (1 << n); mask++) {
+      var arr = [];
+      for (var i = 0; i < n; i++) arr.push((mask & (1 << i)) ? 'B' : 'A');
+      pats.push(arr);
     }
-    return [
-      children.map(function () { return 'A'; }),
-      children.map(function () { return 'B'; })
-    ];
+    return pats;
   }
 
   function generateCandidateVariants(stateInput, data) {
@@ -1014,14 +1085,14 @@
     var feasible = feasibleConstellations(state.statusA, state.statusB);
     if (!feasible.length) return [];
     var budget = state.savingsRate * 12;
-    var S = candidateContributions(budget);
+    var S = candidateContributions(budget, d);
     var brokers = availableBrokerKeys(state);
     var eps = 1e-6;
     var list = [];
     var seen = {};
 
     function add(constellation, cA, cB, assignments, broker) {
-      var v = normalizeVariant({ constellation: constellation, cA: cA, cB: cB, assignments: assignments, broker: broker }, state);
+      var v = normalizeVariant({ constellation: constellation, cA: cA, cB: cB, assignments: assignments, broker: broker }, state, d);
       if (v.cA + v.cB > budget + eps) return;
       var key = variantKey(v);
       if (seen[key]) return;
@@ -1087,19 +1158,24 @@
       (a.order - b.order);
   }
 
-  function fullFundingTarget(state) {
+  function fullFundingTarget(state, data) {
+    var ded = ensureData(data).deduction;
+    var maxC = ded.maxContribution;
+    var indC = ded.indirectMaxContribution;
+    var jointThreshold = maxC + ded.indirectRoomExtra;
     var aD = state.statusA === 'direct', bD = state.statusB === 'direct';
     var aI = state.statusA === 'indirect', bI = state.statusB === 'indirect';
-    if (aD && bD) return { constellation: 'bothDirect', cA: 1800, cB: 1800, threshold: 3600 };
-    if (aD && bI) return { constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, threshold: 1920 };
-    if (bD && aI) return { constellation: 'B_direct_A_indirect', cA: 120, cB: 1800, threshold: 1920 };
-    if (aD) return { constellation: 'A_direct_only', cA: 1800, cB: 0, threshold: 1800 };
-    if (bD) return { constellation: 'B_direct_only', cA: 0, cB: 1800, threshold: 1800 };
+    if (aD && bD) return { constellation: 'bothDirect', cA: maxC, cB: maxC, threshold: maxC + maxC };
+    if (aD && bI) return { constellation: 'A_direct_B_indirect', cA: maxC, cB: indC, threshold: jointThreshold };
+    if (bD && aI) return { constellation: 'B_direct_A_indirect', cA: indC, cB: maxC, threshold: jointThreshold };
+    if (aD) return { constellation: 'A_direct_only', cA: maxC, cB: 0, threshold: maxC };
+    if (bD) return { constellation: 'B_direct_only', cA: 0, cB: maxC, threshold: maxC };
     return null;
   }
 
   function analyze(stateInput, data) {
     var d = ensureData(data);
+    var ded = d.deduction;
     var state = normalizeState(stateInput, d);
     var budget = state.savingsRate * 12;
 
@@ -1121,7 +1197,7 @@
     var counter = 0;
 
     function addEntry(variant, fullEval) {
-      var v = normalizeVariant(variant, state);
+      var v = normalizeVariant(variant, state, d);
       var key = variantKey(v);
       if (byKey[key]) {
         var existing = byKey[key];
@@ -1147,7 +1223,7 @@
     var optimale = entries.reduce(function (best, e) { return cmpZulage(e, best) < 0 ? e : best; }, entries[0]);
 
     // Empfehlung: volle Förderung der besten machbaren Konstellation, sonst bestes Netto-Endvermögen im Budget
-    var target = fullFundingTarget(state);
+    var target = fullFundingTarget(state, d);
     var empfehlung = null;
     if (target && budget >= target.threshold - 1e-9) {
       var pats = assignmentPatterns(state, target.constellation);
@@ -1156,7 +1232,7 @@
       brokers.forEach(function (broker) {
         pats.forEach(function (p) {
           var e = addEntry({ constellation: target.constellation, cA: target.cA, cB: target.cB, assignments: p, broker: broker }, false);
-          if (!bestEmp || cmpCheapest(e, bestEmp) < 0) bestEmp = e;
+          if (!bestEmp || cmpNet(e, bestEmp) < 0) bestEmp = e;
         });
       });
       empfehlung = bestEmp;
@@ -1168,7 +1244,8 @@
     var parent = state.statusA === 'direct' ? 'A' : 'B';
     var minConstellation = parent === 'A' ? 'A_direct_only' : 'B_direct_only';
     var anyEligibleFirstYear = state.children.some(function (ch) { return isChildEligible(ch, d.firstYear, d); });
-    var cMin = round2(Math.min(budget, anyEligibleFirstYear ? 300 : 120));
+    var cMinRaw = Math.min(budget, anyEligibleFirstYear ? ded.childZulage : ded.minContribution);
+    var cMin = cMinRaw >= ded.minContribution ? round2(cMinRaw) : 0;
     var minAssign = state.children.map(function () { return parent; });
     var minimal = null;
     availableBrokerKeys(state).forEach(function (broker) {

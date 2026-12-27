@@ -452,7 +452,7 @@ test('normalizeState: alte/gespeicherte Zustände werden gnädig auf Defaults ab
   // Kaputte Kinderliste/Objekte
   const broken = calc.normalizeState({ children: [{ birthDate: '2020-02-31', status: 'quatsch', assign: 'C' }, null] });
   assert.equal(broken.children.length, 2);
-  assert.ok(calc.parseDateParts(broken.children[0].birthDate));
+  assert.equal(broken.children[0].birthDate, ''); // kein erfundenes Geburtsdatum
   assert.equal(broken.children[0].status, 'standard');
   assert.equal(broken.children[0].assign, 'A');
   assert.equal(broken.children[1].status, 'standard');
@@ -654,7 +654,8 @@ test('Simulation Hausfrau-Default: zwei Depots, Zulagen 1315/Jahr, Kinder altern
   approx(r.payouts[17].capitalEndA, 0, 1e-6);
   approx(r.payouts[17].capitalEndB, 0, 1e-6);
   assert.equal(r.terminalCapital, 0);
-  approx(r.netWealth, r.payoutNet + r.terminalCapital + r.refundPotAfterTax, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  assert.ok(r.etfRestNet > 0);
   approx(r.payoutNet, r.payoutGross - r.payoutTax, 1e-6);
   // Kein Steuervorteil bei 60k Alleinverdiener mit 2 Kindern → Topf 0
   assert.equal(r.taxBenefitTotal, 0);
@@ -772,7 +773,7 @@ test('Einmalentnahme 30 % je Vertrag und getrennte Startkapitalien', () => {
   approx(r.payouts[17].capitalEndA, 0, 1e-6);
   approx(r.payouts[17].capitalEndB, 0, 1e-6);
   assert.equal(r.terminalCapital, 0);
-  approx(r.netWealth, r.payoutNet + r.terminalCapital + r.refundPotAfterTax, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
 });
 
 test('Leibrente: je Vertrag bis Annahmealter, Restkapital als Terminalvermögen', () => {
@@ -785,9 +786,11 @@ test('Leibrente: je Vertrag bis Annahmealter, Restkapital als Terminalvermögen'
   assert.equal(r.payouts[r.payouts.length - 1].ageA, 94);
   assert.ok(r.terminalCapital > 0);
   approx(r.terminalCapital, r.terminalCapitalA + r.terminalCapitalB, 1e-9);
+  assert.ok(r.terminalTax > 0); // Restkapital wird nachgelagert besteuert
+  approx(r.terminalNet, r.terminalCapital - r.terminalTax, 1e-9);
   approx(r.payouts[0].grossA, r.endCapitalA * 0.05, 1e-6);
   approx(r.payouts[0].grossB, r.endCapitalB * 0.05, 1e-6);
-  approx(r.netWealth, r.payoutNet + r.terminalCapital + r.refundPotAfterTax, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
   // Hohe Rate: Kapital vorzeitig verbraucht, kein Terminalvermögen
   const stateHigh = calc.normalizeState(baseState({ payoutForm: 'leibrente', leibrenteRate: 20 }));
   const rHigh = calc.evaluateVariant(stateHigh, { constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A', 'A'], broker: 'tradeRepublic' });
@@ -914,7 +917,7 @@ test('Steuererstattung und Refund-Topf bei hohem Einkommen (beide direkt, Zusamm
   assert.ok(r.refundPotAtRetirement > r.taxBenefitTotal);
   approx(r.refundGainsTax, (r.refundPotAtRetirement - r.taxBenefitTotal) * 0.184625, 1e-3);
   approx(r.refundPotAfterTax, r.refundPotAtRetirement - r.refundGainsTax, 1e-9);
-  approx(r.netWealth, r.payoutNet + r.terminalCapital + r.refundPotAfterTax, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
   // Höheres Einkommen → höhere Auszahlungssteuer
   const low = calc.evaluateVariant(calc.normalizeState(baseState({ statusB: 'direct', bruttoA: 20000, bruttoB: 20000, children: kids([['2020-06-15'], ['2022-06-15']]) })), v);
   assert.equal(low.firstYear.tax.taxBenefit, 0);
@@ -1237,11 +1240,87 @@ test('Kinderzuordnung: volle Enumeration bis 3 Kinder, Extremfälle bei 6 Kinder
   const elapsed = Date.now() - t0;
   assert.equal(six.valid, true);
   assert.ok(six.rows.length > 50);
-  assert.ok(elapsed < 5000, 'Analyse mit 6 Kindern zu langsam: ' + elapsed + ' ms');
-  // Bei 6 Kindern nur Extremfälle alle A / alle B je Beitragspaar
+  assert.ok(elapsed < 20000, 'Analyse mit 6 Kindern zu langsam: ' + elapsed + ' ms');
+  // Auch bei 6 Kindern volle Enumeration aller 2^6 Zuordnungen je Beitragspaar
   const sample = six.rows.filter(r => r.variant.constellation === 'bothDirect' && r.variant.cA === 300 && r.variant.cB === 120);
-  assert.ok(sample.length >= 2);
-  assert.deepEqual(new Set(sample.map(r => r.variant.assignments.join(''))), new Set(['AAAAAA', 'BBBBBB']));
+  assert.ok(sample.length >= 64);
+  assert.equal(new Set(sample.map(r => r.variant.assignments.join(''))).size, 64);
+});
+
+// ---------- Review-Fixes ----------
+
+test('Vorsorgepauschale: AV wird anteilig bis 1.900 € angesetzt (nicht alles oder nichts)', () => {
+  const opts = { zusatzbeitrag: 2.9, sachsen: false, kinderlos: false };
+  const vp = calc.vorsorgepauschale(18000, opts);
+  approx(vp.av, 234, 1e-9);
+  approx(vp.avIncludedAmount, 55, 1e-9); // 1.900 - KV 1.521 - PV 324
+  approx(vp.sum, 1674 + 1521 + 324 + 55, 1e-9);
+  approx(calc.zvEFromBrutto(18000, opts), 13160, 1e-6);
+});
+
+test('Zulagen/Abzug nutzen data.deduction statt hartkodierter Werte', () => {
+  const custom = clone(data);
+  custom.deduction.childZulage = 500;
+  custom.deduction.indirectBaseZulage = 200;
+  assert.equal(calc.kinderzulageDirect(1800, 1, custom), 500);
+  const z = calc.computeZulagen({ constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, ageA: 35, ageB: 35, children: kids([['2020-06-15']]), assignments: ['A'], year: 2027 }, custom);
+  assert.equal(z.kA, 500);
+  assert.equal(z.gB, 200);
+  const r = calc.evaluateVariant(baseState(), { constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A', 'A'], broker: 'tradeRepublic' }, { data: custom });
+  assert.equal(r.firstYear.kinderA, 1000);
+});
+
+test('Geförderte Beiträge: unter 120 € weder Zulage noch Sonderausgabenabzug noch Optimierer-Kandidat', () => {
+  const ded = data.deduction;
+  const z = calc.computeZulagen({ constellation: 'A_direct_only', cA: 119, cB: 0, ageA: 35, children: [], year: 2027 });
+  assert.equal(z.zTotal, 0);
+  assert.equal(calc.sonderausgabenabzug({ constellation: 'A_direct_only', cA: 119, cB: 0 }, z), 0);
+  assert.equal(calc.normalizeVariant({ constellation: 'A_direct_only', cA: 60, cB: 0 }, baseState()).cA, 0);
+  assert.ok(calc.candidateContributions(60).every(c => c === 0 || c >= ded.minContribution));
+  const a = calc.analyze(baseState({ savingsRate: 5 }));
+  assert.ok(a.rows.every(r => (r.variant.cA === 0 || r.variant.cA >= ded.minContribution) && (r.variant.cB === 0 || r.variant.cB >= ded.minContribution)));
+  assert.equal(a.active.variant.cA, 0);
+  assert.equal(a.active.variant.cB, 0);
+  assert.ok(a.active.result.etfRestNet > 0); // Rest bleibt im ETF und zählt zum Netto-Endvermögen
+});
+
+test('Kinderlose PV-Zuschlag gilt nur in Jahren vor der Geburt eines späteren Kindes', () => {
+  const future = calc.normalizeState(baseState({ children: kids([['2030-06-15', 'standard', 'A']]) }));
+  const none = calc.normalizeState(baseState({ children: [] }));
+  const existing = calc.normalizeState(baseState());
+  assert.equal(calc.householdZvE(future).zvEA, 46464);
+  assert.equal(calc.householdZvE(none).zvEA, 46464);
+  assert.equal(calc.householdZvE(existing).zvEA, 47004);
+  const v = { constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A'], broker: 'tradeRepublic' };
+  const rFuture = calc.evaluateVariant(future, v);
+  const rNone = calc.evaluateVariant(none, v);
+  assert.equal(rFuture.zvEA, 46464);
+  assert.equal(rFuture.firstYear.tax.E0, rNone.firstYear.tax.E0);
+});
+
+test('Netto-Endvermögen enthält ETF-Rest nach Steuern; Depotwerte A/B getrennt in Varianten', () => {
+  const r = calc.evaluateVariant(calc.normalizeState(baseState()), {
+    constellation: 'A_direct_B_indirect', cA: 1800, cB: 120, assignments: ['A', 'A'], broker: 'tradeRepublic'
+  });
+  assert.ok(r.etfRestContributions > 0);
+  approx(r.etfRestContributions, 32 * (2500 * 12 - 1920), 1e-6);
+  assert.ok(r.etfRestValue > r.etfRestContributions);
+  approx(r.etfRestNet, r.etfRestValue - (r.etfRestValue - r.etfRestContributions) * 0.184625, 1e-6);
+  approx(r.netWealth, r.payoutNet + r.terminalNet + r.refundPotAfterTax + r.etfRestNet, 1e-6);
+  assert.ok(r.endCapitalA > 0 && r.endCapitalB > 0);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.ok(app.includes('Depotwert A') && app.includes('Depotwert B'));
+  assert.ok(app.includes('r.endCapitalA') && app.includes('r.endCapitalB'));
+});
+
+test('Leere/ungültige Pflichtzahlen werden validiert statt still auf Defaults abgebildet', () => {
+  const e = calc.validateRaw(baseState({ ageA: NaN, savingsRate: '' }));
+  assert.ok(e.some(x => x.includes('Alter A')));
+  assert.ok(e.some(x => x.includes('Sparrate')));
+  const kidsBroken = calc.normalizeChildren([{ birthDate: '', status: 'standard', assign: 'A' }]);
+  assert.equal(kidsBroken[0].birthDate, '');
+  const z = calc.computeZulagen({ constellation: 'A_direct_only', cA: 300, cB: 0, ageA: 35, children: kidsBroken, assignments: ['A'], year: 2027 });
+  assert.equal(z.kA, 0);
 });
 
 // ---------- URL-Zustand ----------
